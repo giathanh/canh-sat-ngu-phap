@@ -21,6 +21,7 @@ export default function App() {
   const [engineStatus, setEngineStatus] = useState<EngineStatus | null>(null);
   const [newWord, setNewWord] = useState('');
   const [showDict, setShowDict] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -52,15 +53,22 @@ export default function App() {
   }, []);
 
   const updateSettings = async (patch: Partial<ExtensionSettings>) => {
-    const res = (await chrome.runtime.sendMessage({
-      type: 'UPDATE_SETTINGS',
-      patch,
-    } satisfies RuntimeMessage)) as {
-      ok?: boolean;
-      settings?: ExtensionSettings;
-    };
-    if (res?.ok && res.settings) {
-      setSettings(res.settings);
+    setErrorMsg(null);
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: 'UPDATE_SETTINGS',
+        patch,
+      } satisfies RuntimeMessage)) as {
+        ok?: boolean;
+        settings?: ExtensionSettings;
+      };
+      if (res?.ok && res.settings) {
+        setSettings(res.settings);
+      } else {
+        setErrorMsg('Không thể lưu cài đặt. Hãy thử lại.');
+      }
+    } catch {
+      setErrorMsg('Mất kết nối với service worker. Hãy thử lại.');
     }
   };
 
@@ -80,29 +88,43 @@ export default function App() {
     e.preventDefault();
     const clean = newWord.trim();
     if (!clean) return;
-    const res = (await chrome.runtime.sendMessage({
-      type: 'ADD_DICTIONARY_WORD',
-      word: clean,
-    } satisfies RuntimeMessage)) as {
-      ok?: boolean;
-      settings?: ExtensionSettings;
-    };
-    if (res?.ok && res.settings) {
-      setSettings(res.settings);
-      setNewWord('');
+    setErrorMsg(null);
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: 'ADD_DICTIONARY_WORD',
+        word: clean,
+      } satisfies RuntimeMessage)) as {
+        ok?: boolean;
+        settings?: ExtensionSettings;
+      };
+      if (res?.ok && res.settings) {
+        setSettings(res.settings);
+        setNewWord('');
+      } else {
+        setErrorMsg('Không thể thêm từ vào từ điển.');
+      }
+    } catch {
+      setErrorMsg('Không thể kết nối tới extension.');
     }
   };
 
   const handleRemoveWord = async (word: string) => {
-    const res = (await chrome.runtime.sendMessage({
-      type: 'REMOVE_DICTIONARY_WORD',
-      word,
-    } satisfies RuntimeMessage)) as {
-      ok?: boolean;
-      settings?: ExtensionSettings;
-    };
-    if (res?.ok && res.settings) {
-      setSettings(res.settings);
+    setErrorMsg(null);
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: 'REMOVE_DICTIONARY_WORD',
+        word,
+      } satisfies RuntimeMessage)) as {
+        ok?: boolean;
+        settings?: ExtensionSettings;
+      };
+      if (res?.ok && res.settings) {
+        setSettings(res.settings);
+      } else {
+        setErrorMsg('Không thể xóa từ khỏi từ điển.');
+      }
+    } catch {
+      setErrorMsg('Không thể kết nối tới extension.');
     }
   };
 
@@ -137,6 +159,12 @@ export default function App() {
           {settings.enabled ? 'Đang bật' : 'Đã tắt'}
         </button>
       </header>
+
+      {errorMsg && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg px-2.5 py-1.5">
+          {errorMsg}
+        </div>
+      )}
 
       {hostname && (
         <div className="bg-white border border-slate-200 rounded-lg p-2.5 flex items-center justify-between">
@@ -229,6 +257,32 @@ export default function App() {
             <span className="text-slate-400">Chưa bật</span>
           )}
         </div>
+
+        {engineStatus && engineStatus.chromeAiStatus === 'downloadable' && (
+          <p className="text-[11px] text-amber-600 leading-snug pt-0.5">
+            Model Gemini Nano chưa được tải về máy. Chrome sẽ tự tải khi đủ điều
+            kiện hoặc bạn có thể kiểm tra trong{' '}
+            <code className="text-[10px] bg-slate-100 px-1 rounded">
+              chrome://components
+            </code>{' '}
+            (Optimization Guide On Device Model).
+          </p>
+        )}
+
+        {engineStatus && engineStatus.chromeAiStatus === 'unavailable' && (
+          <p className="text-[11px] text-slate-400 leading-snug pt-0.5">
+            Tùy chọn: bật{' '}
+            <code className="text-[10px] bg-slate-100 px-1 rounded">
+              #prompt-api-for-gemini-nano
+            </code>{' '}
+            &amp;{' '}
+            <code className="text-[10px] bg-slate-100 px-1 rounded">
+              #optimization-guide-on-device-model
+            </code>{' '}
+            trong <code className="text-[10px]">chrome://flags</code> để dùng AI
+            giải thích sâu.
+          </p>
+        )}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">

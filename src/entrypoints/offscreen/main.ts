@@ -1,5 +1,9 @@
-import { Dialect, LocalLinter, SuggestionKind } from 'harper.js';
+import { Dialect, LocalLinter, SuggestionKind, type Lint } from 'harper.js';
 import { slimBinary } from 'harper.js/slimBinary';
+import {
+  explainGrammarWithChromeAi,
+  getChromeAiAvailability,
+} from '../../shared/chrome-ai';
 import type {
   DialectKey,
   GrammarIssue,
@@ -14,6 +18,15 @@ let currentDictSignature = '';
 let currentIgnoredSignature = '';
 let initPromise: Promise<LocalLinter> | null = null;
 let lastInitError: string | undefined;
+
+// Sequential mutex so concurrent lint/ping calls never interleave clearWords/setDialect
+let taskQueue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  const run = taskQueue.then(fn, fn);
+  taskQueue = run.catch(() => {});
+  return run;
+}
 
 function toHarperDialect(dialect: DialectKey): Dialect {
   switch (dialect) {
@@ -32,37 +45,42 @@ function toHarperDialect(dialect: DialectKey): Dialect {
 }
 
 async function getLinter(dialect: DialectKey): Promise<LocalLinter> {
-  if (linter) {
-    if (currentDialect !== dialect) {
-      await linter.setDialect(toHarperDialect(dialect));
-      currentDialect = dialect;
-      currentDictSignature = '';
-      currentIgnoredSignature = '';
+  if (!linter) {
+    if (!initPromise) {
+      initPromise = (async () => {
+        try {
+          const instance = new LocalLinter({
+            binary: slimBinary,
+            dialect: toHarperDialect(dialect),
+          });
+          await instance.setup();
+          linter = instance;
+          currentDialect = dialect;
+          lastInitError = undefined;
+          return instance;
+        } catch (err) {
+          lastInitError = err instanceof Error ? err.message : String(err);
+          throw err;
+        } finally {
+          initPromise = null;
+        }
+      })();
     }
-    return linter;
+    await initPromise;
   }
 
-  if (!initPromise) {
-    initPromise = (async () => {
-      try {
-        const instance = new LocalLinter({
-          binary: slimBinary,
-          dialect: toHarperDialect(dialect),
-        });
-        await instance.setup();
-        linter = instance;
-        currentDialect = dialect;
-        lastInitError = undefined;
-        return instance;
-      } catch (err) {
-        lastInitError = err instanceof Error ? err.message : String(err);
-        initPromise = null;
-        throw err;
-      }
-    })();
+  if (linter && currentDialect !== dialect) {
+    await linter.setDialect(toHarperDialect(dialect));
+    currentDialect = dialect;
+    currentDictSignature = '';
+    currentIgnoredSignature = '';
   }
 
-  return initPromise;
+  if (!linter) {
+    throw new Error(lastInitError ?? 'Failed to initialize Harper linter');
+  }
+
+  return linter;
 }
 
 async function syncLinterState(
@@ -129,7 +147,7 @@ async function lintText(
   const instance = await getLinter(dialect);
   await syncLinterState(instance, userDictionary, ignoredHashes);
 
-  const lints = await instance.lint(text, {
+  const lints: Array<Lint | undefined> = await instance.lint(text, {
     language: 'plaintext',
     dedup: true,
   });
@@ -137,57 +155,74 @@ async function lintText(
   const issues: GrammarIssue[] = [];
   const ignoredSet = new Set(ignoredHashes);
 
-  for (let i = 0; i < lints.length; i++) {
-    const lint = lints[i];
-    if (!lint) continue;
-    const span = lint.span();
-    const rawSuggestions = lint.suggestions();
+  try {
+    for (let i = 0; i < lints.length; i++) {
+      const lint = lints[i];
+      if (!lint) continue;
 
-    try {
-      const start = span.start;
-      const end = span.end;
-      const length = end - start;
-      if (start < 0 || length <= 0 || end > text.length) {
-        continue;
+      const span = lint.span();
+      const rawSuggestions = lint.suggestions();
+
+      try {
+        const start = span.start;
+        const end = span.end;
+        const length = end - start;
+        if (start < 0 || length <= 0 || end > text.length) {
+          continue;
+        }
+
+        const contextHash = (await instance.contextHash(text, lint)).toString();
+        if (ignoredSet.has(contextHash)) {
+          continue;
+        }
+
+        const problemText = lint.get_problem_text();
+        const lintKind = lint.lint_kind();
+        const messageEn = lint.message();
+
+        const suggestions: IssueSuggestion[] = [];
+        for (const sug of rawSuggestions.slice(0, 5)) {
+          suggestions.push(
+            mapSuggestion(sug.kind(), sug.get_replacement_text(), problemText),
+          );
+        }
+
+        const vi = explainInVietnamese(lintKind, messageEn, problemText, suggestions);
+
+        issues.push({
+          id: `${start}:${end}:${lintKind}:${i}`,
+          offset: start,
+          length,
+          problemText,
+          category: vi.category,
+          lintKind,
+          categoryLabelVi: vi.categoryLabelVi,
+          messageEn,
+          messageVi: vi.messageVi,
+          suggestions,
+          contextHash,
+        });
+      } finally {
+        for (const sug of rawSuggestions) {
+          sug.free();
+        }
+        span.free();
+        lint.free();
+        lints[i] = undefined;
       }
-
-      const contextHash = (await instance.contextHash(text, lint)).toString();
-      if (ignoredSet.has(contextHash)) {
-        continue;
+    }
+  } finally {
+    // Free any remaining unvisited lints if an unexpected error occurred mid-loop
+    for (let i = 0; i < lints.length; i++) {
+      const remaining = lints[i];
+      if (remaining) {
+        try {
+          remaining.free();
+        } catch {
+          // Ignore cleanup errors
+        }
+        lints[i] = undefined;
       }
-
-      const problemText = lint.get_problem_text();
-      const lintKind = lint.lint_kind();
-      const messageEn = lint.message();
-
-      const suggestions: IssueSuggestion[] = [];
-      for (const sug of rawSuggestions.slice(0, 5)) {
-        suggestions.push(
-          mapSuggestion(sug.kind(), sug.get_replacement_text(), problemText),
-        );
-      }
-
-      const vi = explainInVietnamese(lintKind, messageEn, problemText, suggestions);
-
-      issues.push({
-        id: `${start}:${end}:${lintKind}:${i}`,
-        offset: start,
-        length,
-        problemText,
-        category: vi.category,
-        lintKind,
-        categoryLabelVi: vi.categoryLabelVi,
-        messageEn,
-        messageVi: vi.messageVi,
-        suggestions,
-        contextHash,
-      });
-    } finally {
-      for (const sug of rawSuggestions) {
-        sug.free();
-      }
-      span.free();
-      lint.free();
     }
   }
 
@@ -200,14 +235,21 @@ async function lintText(
 chrome.runtime.onMessage.addListener(
   (message: RuntimeMessage, _sender, sendResponse) => {
     if (message.type === 'OFFSCREEN_PING') {
-      getLinter(currentDialect)
-        .then(() => {
-          sendResponse({ ok: true, harperReady: true });
+      const targetDialect = message.dialect ?? currentDialect;
+      const harperPromise = enqueue(() => getLinter(targetDialect));
+      const aiPromise = getChromeAiAvailability();
+
+      harperPromise
+        .then(async () => {
+          const chromeAiStatus = await aiPromise;
+          sendResponse({ ok: true, harperReady: true, chromeAiStatus });
         })
-        .catch((err) => {
+        .catch(async (err) => {
+          const chromeAiStatus = await aiPromise;
           sendResponse({
             ok: false,
             harperReady: false,
+            chromeAiStatus,
             error: lastInitError ?? (err instanceof Error ? err.message : String(err)),
           });
         });
@@ -215,11 +257,13 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'OFFSCREEN_LINT') {
-      lintText(
-        message.text,
-        message.dialect,
-        message.userDictionary,
-        message.ignoredHashes,
+      enqueue(() =>
+        lintText(
+          message.text,
+          message.dialect,
+          message.userDictionary,
+          message.ignoredHashes,
+        ),
       )
         .then((res) => {
           sendResponse({ ok: true, ...res });
@@ -230,6 +274,22 @@ chrome.runtime.onMessage.addListener(
             issues: [],
             error: err instanceof Error ? err.message : String(err),
           });
+        });
+      return true;
+    }
+
+    if (message.type === 'OFFSCREEN_AI_EXPLAIN') {
+      explainGrammarWithChromeAi({
+        sentenceContext: message.sentenceContext,
+        problemText: message.problemText,
+        suggestions: message.suggestions,
+        englishHint: message.englishHint,
+      })
+        .then((explanation) => {
+          sendResponse({ ok: Boolean(explanation), explanation });
+        })
+        .catch(() => {
+          sendResponse({ ok: false, explanation: null });
         });
       return true;
     }

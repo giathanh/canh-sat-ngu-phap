@@ -49,6 +49,7 @@ function firstSuggestionText(suggestions: IssueSuggestion[]): string | null {
   const first = suggestions[0];
   if (!first) return null;
   if (first.kind === 'remove') return null;
+  if (first.kind === 'insert_after') return first.label;
   return first.replacementText;
 }
 

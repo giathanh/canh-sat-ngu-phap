@@ -15,20 +15,28 @@ interface LanguageModelStatic {
   create?: (options?: Record<string, unknown>) => Promise<LanguageModelSession>;
 }
 
-function getLanguageModelApi(): LanguageModelStatic | null {
+const SYSTEM_PROMPT =
+  'Bạn là trợ lý dạy ngữ pháp tiếng Anh. Giải thích ngắn gọn, dễ hiểu bằng tiếng Việt (tối đa 2-3 câu) vì sao đoạn được đánh dấu bị sai và cách sửa đúng.';
+
+function getLanguageModelApi(): {
+  api: LanguageModelStatic;
+  isModern: boolean;
+} | null {
   const g = globalThis as unknown as {
     LanguageModel?: LanguageModelStatic;
     ai?: { languageModel?: LanguageModelStatic };
   };
-  return g.LanguageModel ?? g.ai?.languageModel ?? null;
+  if (g.LanguageModel) return { api: g.LanguageModel, isModern: true };
+  if (g.ai?.languageModel) return { api: g.ai.languageModel, isModern: false };
+  return null;
 }
 
 export async function getChromeAiAvailability(): Promise<ChromeAiAvailability> {
-  const api = getLanguageModelApi();
-  if (!api?.availability) return 'unavailable';
+  const found = getLanguageModelApi();
+  if (!found?.api.availability) return 'unavailable';
 
   try {
-    const status = await api.availability();
+    const status = await found.api.availability();
     if (status === 'available' || status === 'readily') return 'available';
     if (status === 'downloadable' || status === 'downloading' || status === 'after-download') {
       return 'downloadable';
@@ -45,18 +53,23 @@ export async function explainGrammarWithChromeAi(params: {
   suggestions: string[];
   englishHint: string;
 }): Promise<string | null> {
-  const api = getLanguageModelApi();
-  if (!api?.create) return null;
+  const found = getLanguageModelApi();
+  if (!found?.api.create) return null;
 
   const avail = await getChromeAiAvailability();
   if (avail !== 'available') return null;
 
   let session: LanguageModelSession | null = null;
   try {
-    session = await api.create({
-      systemPrompt:
-        'Bạn là trợ lý dạy ngữ pháp tiếng Anh. Giải thích ngắn gọn, dễ hiểu bằng tiếng Việt (tối đa 2-3 câu) vì sao đoạn được đánh dấu bị sai và cách sửa đúng.',
-    });
+    session = await found.api.create(
+      found.isModern
+        ? {
+            initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }],
+          }
+        : {
+            systemPrompt: SYSTEM_PROMPT,
+          },
+    );
 
     const suggestionList =
       params.suggestions.length > 0 ? params.suggestions.join(', ') : '(không có)';

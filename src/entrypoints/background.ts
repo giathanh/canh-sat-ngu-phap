@@ -14,6 +14,20 @@ const OFFSCREEN_PATH = '/offscreen.html';
 const lintCache = new LruCache<string, GrammarIssue[]>(400);
 
 let creatingOffscreen: Promise<void> | null = null;
+let settingsQueue: Promise<unknown> = Promise.resolve();
+
+function mutateSettings(
+  updater: (current: ExtensionSettings) => ExtensionSettings,
+  options: { broadcast?: boolean } = {},
+): Promise<ExtensionSettings> {
+  const run = settingsQueue.then(async () => {
+    const current = await getSettings();
+    const next = updater(current);
+    return saveSettings(next, options);
+  });
+  settingsQueue = run.catch(() => {});
+  return run;
+}
 
 async function getSettings(): Promise<ExtensionSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_KEY);
@@ -27,22 +41,28 @@ async function getSettings(): Promise<ExtensionSettings> {
   };
 }
 
-async function saveSettings(next: ExtensionSettings): Promise<ExtensionSettings> {
+async function saveSettings(
+  next: ExtensionSettings,
+  options: { broadcast?: boolean } = {},
+): Promise<ExtensionSettings> {
+  const { broadcast = true } = options;
   await chrome.storage.local.set({ [SETTINGS_KEY]: next });
   lintCache.clear();
 
-  // Notify active tabs so content scripts react immediately
-  try {
-    const tabs = await chrome.tabs.query({});
-    for (const tab of tabs) {
-      if (tab.id !== undefined) {
-        chrome.tabs
-          .sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: next })
-          .catch(() => {});
+  if (broadcast) {
+    // Notify active tabs so content scripts react immediately
+    try {
+      const tabs = await chrome.tabs.query({});
+      for (const tab of tabs) {
+        if (tab.id !== undefined) {
+          chrome.tabs
+            .sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: next })
+            .catch(() => {});
+        }
       }
+    } catch {
+      // Ignore tab query errors
     }
-  } catch {
-    // Ignore tab query errors
   }
 
   return next;
@@ -151,23 +171,28 @@ async function handleCheckText(
 async function getEngineStatus(): Promise<EngineStatus> {
   let harperReady = false;
   let harperError: string | undefined;
+  let chromeAiStatus: EngineStatus['chromeAiStatus'] = 'unavailable';
 
   try {
+    const settings = await getSettings();
     await ensureOffscreenDocument();
     const ping = (await chrome.runtime.sendMessage({
       type: 'OFFSCREEN_PING',
+      dialect: settings.dialect,
     } satisfies RuntimeMessage)) as {
       ok: boolean;
       harperReady?: boolean;
+      chromeAiStatus?: EngineStatus['chromeAiStatus'];
       error?: string;
     };
     harperReady = Boolean(ping?.harperReady);
     harperError = ping?.error;
+    chromeAiStatus = ping?.chromeAiStatus ?? (await getChromeAiAvailability());
   } catch (err) {
     harperError = err instanceof Error ? err.message : String(err);
+    chromeAiStatus = await getChromeAiAvailability();
   }
 
-  const chromeAiStatus = await getChromeAiAvailability();
   return { harperReady, harperError, chromeAiStatus };
 }
 
@@ -175,8 +200,28 @@ export default defineBackground(() => {
   chrome.runtime.onMessage.addListener(
     (message: RuntimeMessage, _sender, sendResponse) => {
       // Messages meant for the offscreen document must not be handled here
-      if (message.type === 'OFFSCREEN_LINT' || message.type === 'OFFSCREEN_PING') {
+      if (
+        message.type === 'OFFSCREEN_LINT' ||
+        message.type === 'OFFSCREEN_PING' ||
+        message.type === 'OFFSCREEN_AI_EXPLAIN'
+      ) {
         return false;
+      }
+
+      if (message.type === 'EXPLAIN_WITH_AI') {
+        ensureOffscreenDocument()
+          .then(() =>
+            chrome.runtime.sendMessage({
+              type: 'OFFSCREEN_AI_EXPLAIN',
+              sentenceContext: message.sentenceContext,
+              problemText: message.problemText,
+              suggestions: message.suggestions,
+              englishHint: message.englishHint,
+            } satisfies RuntimeMessage),
+          )
+          .then(sendResponse)
+          .catch(() => sendResponse({ ok: false, explanation: null }));
+        return true;
       }
 
       if (message.type === 'CHECK_TEXT') {
@@ -200,8 +245,7 @@ export default defineBackground(() => {
       }
 
       if (message.type === 'UPDATE_SETTINGS') {
-        getSettings()
-          .then((current) => saveSettings({ ...current, ...message.patch }))
+        mutateSettings((current) => ({ ...current, ...message.patch }))
           .then((settings) => sendResponse({ ok: true, settings }))
           .catch((err) => sendResponse({ ok: false, error: String(err) }));
         return true;
@@ -213,45 +257,43 @@ export default defineBackground(() => {
           sendResponse({ ok: false });
           return false;
         }
-        getSettings()
-          .then((current) => {
-            const set = new Set(current.userDictionary);
-            set.add(clean);
-            return saveSettings({
-              ...current,
-              userDictionary: Array.from(set),
-            });
-          })
+        mutateSettings((current) => {
+          const set = new Set(current.userDictionary);
+          set.add(clean);
+          return {
+            ...current,
+            userDictionary: Array.from(set),
+          };
+        })
           .then((settings) => sendResponse({ ok: true, settings }))
           .catch((err) => sendResponse({ ok: false, error: String(err) }));
         return true;
       }
 
       if (message.type === 'REMOVE_DICTIONARY_WORD') {
-        getSettings()
-          .then((current) =>
-            saveSettings({
-              ...current,
-              userDictionary: current.userDictionary.filter(
-                (w) => w !== message.word,
-              ),
-            }),
-          )
+        mutateSettings((current) => ({
+          ...current,
+          userDictionary: current.userDictionary.filter(
+            (w) => w !== message.word,
+          ),
+        }))
           .then((settings) => sendResponse({ ok: true, settings }))
           .catch((err) => sendResponse({ ok: false, error: String(err) }));
         return true;
       }
 
       if (message.type === 'IGNORE_ISSUE') {
-        getSettings()
-          .then((current) => {
+        mutateSettings(
+          (current) => {
             const set = new Set(current.ignoredHashes);
             set.add(message.contextHash);
-            return saveSettings({
+            return {
               ...current,
               ignoredHashes: Array.from(set).slice(-500),
-            });
-          })
+            };
+          },
+          { broadcast: false },
+        )
           .then((settings) => sendResponse({ ok: true, settings }))
           .catch((err) => sendResponse({ ok: false, error: String(err) }));
         return true;

@@ -34,7 +34,7 @@ export default defineConfig({
     permissions: ['storage', 'offscreen', 'activeTab'],
     web_accessible_resources: [
       {
-        resources: ['icons/*.png'],
+        resources: ['icons/icon-48.png'],
         matches: ['<all_urls>'],
       },
     ],

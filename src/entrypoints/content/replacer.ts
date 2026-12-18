@@ -68,7 +68,15 @@ export function applyIssueSuggestion(
   }
 
   // ContentEditable
-  const range = offsetToRange(segments, start, end - start);
+  let range: Range | null = null;
+  if (suggestion.kind === 'insert_after') {
+    range = offsetToRange(segments, issue.offset, issue.length);
+    if (range) {
+      range.collapse(false);
+    }
+  } else {
+    range = offsetToRange(segments, start, end - start);
+  }
   if (!range) return false;
 
   el.focus({ preventScroll: true });

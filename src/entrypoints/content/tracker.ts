@@ -3,7 +3,7 @@ export type EditableElement =
   | HTMLInputElement
   | HTMLElement;
 
-const ALLOWED_INPUT_TYPES = new Set(['', 'text', 'search']);
+const ALLOWED_INPUT_TYPES = new Set(['', 'text']);
 
 const SENSITIVE_AUTOCOMPLETE = new Set([
   'cc-number',
@@ -47,7 +47,8 @@ export function resolveEditableTarget(node: EventTarget | null): EditableElement
     if (node.disabled || node.readOnly) return null;
 
     const ac = (node.getAttribute('autocomplete') ?? '').toLowerCase();
-    if (SENSITIVE_AUTOCOMPLETE.has(ac)) return null;
+    const acTokens = ac.split(/\s+/).filter(Boolean);
+    if (acTokens.some((token) => SENSITIVE_AUTOCOMPLETE.has(token))) return null;
     if (node.getAttribute('inputmode') === 'numeric') return null;
     if (node.closest(CODE_EDITOR_SELECTOR)) return null;
 

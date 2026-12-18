@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { computePosition, flip, offset, shift } from '@floating-ui/dom';
-import type { GrammarIssue, IssueCategory, IssueSuggestion } from '../../../shared/types';
-import {
-  explainGrammarWithChromeAi,
-  type ChromeAiAvailability,
-} from '../../../shared/chrome-ai';
+import type {
+  GrammarIssue,
+  IssueCategory,
+  IssueSuggestion,
+  RuntimeMessage,
+} from '../../../shared/types';
+import type { ChromeAiAvailability } from '../../../shared/chrome-ai';
 
 const CATEGORY_COLORS: Record<IssueCategory, string> = {
   spelling: '#ef4444',
@@ -47,8 +49,10 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
   });
   const [aiLoading, setAiLoading] = useState(false);
   const [aiExplanation, setAiExplanation] = useState<string | null>(null);
+  const currentIssueIdRef = useRef(issue.id);
 
   useEffect(() => {
+    currentIssueIdRef.current = issue.id;
     setAiExplanation(null);
     setAiLoading(false);
   }, [issue.id]);
@@ -75,17 +79,29 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
     !/\s/.test(issue.problemText.trim());
 
   const handleDeepAiExplain = async () => {
+    const requestedIssueId = issue.id;
     setAiLoading(true);
-    const res = await explainGrammarWithChromeAi({
-      sentenceContext,
-      problemText: issue.problemText,
-      suggestions: issue.suggestions.map((s) => s.label),
-      englishHint: issue.messageEn,
-    });
-    setAiExplanation(
-      res ?? 'Không thể tạo giải thích AI lúc này. Hãy thử lại sau.',
-    );
-    setAiLoading(false);
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: 'EXPLAIN_WITH_AI',
+        sentenceContext,
+        problemText: issue.problemText,
+        suggestions: issue.suggestions.map((s) => s.label),
+        englishHint: issue.messageEn,
+      } satisfies RuntimeMessage)) as { ok?: boolean; explanation?: string | null };
+
+      if (currentIssueIdRef.current !== requestedIssueId) return;
+      setAiExplanation(
+        res?.explanation ?? 'Không thể tạo giải thích AI lúc này. Hãy thử lại sau.',
+      );
+    } catch {
+      if (currentIssueIdRef.current !== requestedIssueId) return;
+      setAiExplanation('Không thể tạo giải thích AI lúc này. Hãy thử lại sau.');
+    } finally {
+      if (currentIssueIdRef.current === requestedIssueId) {
+        setAiLoading(false);
+      }
+    }
   };
 
   return (

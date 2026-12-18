@@ -35,7 +35,7 @@ npm run dev
 Để mở trang test `playground.html` qua HTTP (để Content Script inject đầy đủ):
 
 ```bash
-npx serve .output/chrome-mv3 -p 4173
+npx serve dev -p 4173
 ```
 
 Sau đó truy cập `http://localhost:4173/playground.html` trên Chrome đã cài extension.

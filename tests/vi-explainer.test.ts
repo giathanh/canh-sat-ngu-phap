@@ -43,6 +43,18 @@ describe('explainInVietnamese', () => {
     expect(res.messageVi).toContain('"I"');
   });
 
+  it('uses combined label for insert_after suggestions', () => {
+    const res = explainInVietnamese(
+      'Punctuation',
+      'Missing comma after introductory word.',
+      'Also',
+      [{ kind: 'insert_after', replacementText: ',', label: 'Also,' }],
+    );
+
+    expect(res.category).toBe('punctuation');
+    expect(res.messageVi).toContain('"Also,"');
+  });
+
   it('falls back cleanly on unknown lint kinds', () => {
     const res = explainInVietnamese(
       'CustomUnknown',

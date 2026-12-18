@@ -53,6 +53,7 @@ export class HighlightRenderer {
   private mirrorHost: HTMLDivElement | null = null;
   private mirrorContent: HTMLDivElement | null = null;
   private renderedRects: RenderedIssueRect[] = [];
+  private activeEditableIssues: Array<{ issue: GrammarIssue; range: Range }> = [];
 
   constructor() {
     this.ensureHighlightStyles();
@@ -94,18 +95,40 @@ export class HighlightRenderer {
     issues: GrammarIssue[],
   ): void {
     this.renderedRects = [];
+    this.activeEditableIssues = [];
 
     if (isTextInputElement(el)) {
       this.clearCssHighlights();
       this.renderMirrorOverlay(el, text, issues);
     } else {
       this.removeMirror();
-      this.renderContentEditableHighlights(segments, issues);
+      this.renderContentEditableHighlights(el, segments, issues);
     }
   }
 
   syncScroll(el: EditableElement): void {
-    if (!isTextInputElement(el) || !this.mirrorHost || !this.mirrorContent) {
+    if (!isTextInputElement(el)) {
+      if (this.activeEditableIssues.length === 0) return;
+      const elRect = el.getBoundingClientRect();
+      this.renderedRects = [];
+      for (const entry of this.activeEditableIssues) {
+        const rects = Array.from(entry.range.getClientRects()).filter(
+          (r) =>
+            r.width > 0 &&
+            r.height > 0 &&
+            r.bottom >= elRect.top &&
+            r.top <= elRect.bottom &&
+            r.right >= elRect.left &&
+            r.left <= elRect.right,
+        );
+        if (rects.length > 0) {
+          this.renderedRects.push({ issue: entry.issue, rects });
+        }
+      }
+      return;
+    }
+
+    if (!this.mirrorHost || !this.mirrorContent) {
       return;
     }
     const rect = el.getBoundingClientRect();
@@ -140,8 +163,36 @@ export class HighlightRenderer {
     return found.rects[0] ?? null;
   }
 
+  scrollIssueIntoView(el: EditableElement, issueId: string): boolean {
+    if (isTextInputElement(el)) {
+      if (!this.mirrorContent) return false;
+      const marks = this.mirrorContent.querySelectorAll<HTMLSpanElement>('[data-gc-issue-id]');
+      for (const mark of marks) {
+        if (mark.dataset.gcIssueId === issueId) {
+          if (el instanceof HTMLTextAreaElement) {
+            el.scrollTop = Math.max(0, mark.offsetTop - el.clientHeight / 2);
+          } else {
+            el.scrollLeft = Math.max(0, mark.offsetLeft - el.clientWidth / 2);
+          }
+          this.syncScroll(el);
+          return this.getAnchorRectForIssue(issueId) !== null;
+        }
+      }
+      return false;
+    }
+
+    const entry = this.activeEditableIssues.find((item) => item.issue.id === issueId);
+    if (!entry) return false;
+    const node = entry.range.startContainer;
+    const targetEl = node instanceof Element ? node : node.parentElement;
+    targetEl?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    this.syncScroll(el);
+    return this.getAnchorRectForIssue(issueId) !== null;
+  }
+
   clear(): void {
     this.renderedRects = [];
+    this.activeEditableIssues = [];
     this.clearCssHighlights();
     this.removeMirror();
   }
@@ -154,12 +205,14 @@ export class HighlightRenderer {
   }
 
   private renderContentEditableHighlights(
+    el: EditableElement,
     segments: TextSegment[],
     issues: GrammarIssue[],
   ): void {
     this.clearCssHighlights();
     if (issues.length === 0) return;
 
+    const elRect = el.getBoundingClientRect();
     const buckets: Record<IssueCategory, Range[]> = {
       spelling: [],
       grammar: [],
@@ -171,8 +224,15 @@ export class HighlightRenderer {
       const range = offsetToRange(segments, issue.offset, issue.length);
       if (!range) continue;
 
+      this.activeEditableIssues.push({ issue, range });
       const rects = Array.from(range.getClientRects()).filter(
-        (r) => r.width > 0 && r.height > 0,
+        (r) =>
+          r.width > 0 &&
+          r.height > 0 &&
+          r.bottom >= elRect.top &&
+          r.top <= elRect.bottom &&
+          r.right >= elRect.left &&
+          r.left <= elRect.right,
       );
       if (rects.length > 0) {
         this.renderedRects.push({ issue, rects });

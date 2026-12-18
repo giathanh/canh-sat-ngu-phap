@@ -1,10 +1,11 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
-import { getChromeAiAvailability, type ChromeAiAvailability } from '../../shared/chrome-ai';
+import type { ChromeAiAvailability } from '../../shared/chrome-ai';
 import {
   DEFAULT_SETTINGS,
   type CheckTextResponse,
+  type EngineStatus,
   type ExtensionSettings,
   type GrammarIssue,
   type IssueSuggestion,
@@ -17,20 +18,36 @@ import { resolveEditableTarget, type EditableElement } from './tracker';
 import { ContentOverlayApp, type OverlayState } from './ui/ContentOverlayApp';
 import './style.css';
 
+const UI_HOST_TAG = 'canh-sat-ngu-phap-ui';
+const UI_HOST_TAG_UPPER = 'CANH-SAT-NGU-PHAP-UI';
+
 function getSentenceContext(text: string, offset: number, length: number): string {
-  const startBound = Math.max(
-    0,
-    text.lastIndexOf('.', offset),
-    text.lastIndexOf('\n', offset),
-  );
-  const nextDot = text.indexOf('.', offset + length);
-  const nextNewline = text.indexOf('\n', offset + length);
-  const candidates = [nextDot, nextNewline].filter((idx) => idx !== -1);
+  let start = 0;
+  if (offset > 0) {
+    const searchFrom = offset - 1;
+    const lastSep = Math.max(
+      text.lastIndexOf('.', searchFrom),
+      text.lastIndexOf('!', searchFrom),
+      text.lastIndexOf('?', searchFrom),
+      text.lastIndexOf('\n', searchFrom),
+    );
+    start = lastSep === -1 ? 0 : lastSep + 1;
+  }
+
+  const candidates = [
+    text.indexOf('.', offset + length),
+    text.indexOf('!', offset + length),
+    text.indexOf('?', offset + length),
+    text.indexOf('\n', offset + length),
+  ].filter((idx) => idx !== -1);
   const endBound =
     candidates.length > 0 ? Math.min(...candidates) + 1 : text.length;
 
-  const start = startBound === 0 ? 0 : startBound + 1;
   return text.slice(start, endBound).trim();
+}
+
+function getIgnoreKey(issue: GrammarIssue): string {
+  return issue.contextHash ?? `${issue.offset}:${issue.problemText}:${issue.lintKind}`;
 }
 
 export default defineContentScript({
@@ -61,6 +78,32 @@ export default defineContentScript({
 
     const sessionIgnoredKeys = new Set<string>();
     let reactRoot: Root | null = null;
+    let aiStatusChecking = false;
+    let lastAiStatusCheckAt = 0;
+    const AI_STATUS_REFRESH_MS = 30_000;
+
+    const ensureChromeAiStatus = () => {
+      if (chromeAiStatus === 'available' || aiStatusChecking) return;
+      const now = Date.now();
+      if (now - lastAiStatusCheckAt < AI_STATUS_REFRESH_MS) return;
+
+      aiStatusChecking = true;
+      lastAiStatusCheckAt = now;
+      chrome.runtime
+        .sendMessage({ type: 'GET_ENGINE_STATUS' } satisfies RuntimeMessage)
+        .then((statusRes: { ok?: boolean; status?: EngineStatus } | undefined) => {
+          if (statusRes?.ok && statusRes.status) {
+            chromeAiStatus = statusRes.status.chromeAiStatus;
+            renderUi();
+          }
+        })
+        .catch(() => {
+          lastAiStatusCheckAt = 0;
+        })
+        .finally(() => {
+          aiStatusChecking = false;
+        });
+    };
 
     const isEnabledForSite = (): boolean => {
       if (!settings.enabled) return false;
@@ -162,9 +205,20 @@ export default defineContentScript({
 
     const handleBadgeClick = () => {
       const first = currentIssues[0];
-      if (!first) return;
-      const rect = highlighter.getAnchorRectForIssue(first.id);
-      openCardForIssue(first, rect, true);
+      if (!first || !activeEl) return;
+
+      for (const issue of currentIssues) {
+        const rect = highlighter.getAnchorRectForIssue(issue.id);
+        if (rect) {
+          openCardForIssue(issue, rect, true);
+          return;
+        }
+      }
+
+      if (highlighter.scrollIssueIntoView(activeEl, first.id)) {
+        const rect = highlighter.getAnchorRectForIssue(first.id);
+        openCardForIssue(first, rect, true);
+      }
     };
 
     const handleApplySuggestion = (
@@ -180,8 +234,7 @@ export default defineContentScript({
     };
 
     const handleIgnoreIssue = (issue: GrammarIssue) => {
-      const key = `${issue.offset}:${issue.problemText}:${issue.lintKind}`;
-      sessionIgnoredKeys.add(key);
+      sessionIgnoredKeys.add(getIgnoreKey(issue));
 
       if (issue.contextHash) {
         chrome.runtime
@@ -212,7 +265,16 @@ export default defineContentScript({
       closeCard();
     };
 
+    const cancelScheduledLint = () => {
+      if (checkTimer !== null) {
+        window.clearTimeout(checkTimer);
+        checkTimer = null;
+      }
+    };
+
     const clearActiveField = () => {
+      cancelScheduledLint();
+      resizeObserver?.disconnect();
       activeEl = null;
       currentText = '';
       currentSegments = [];
@@ -223,6 +285,9 @@ export default defineContentScript({
     };
 
     const runLintCheck = async (el: EditableElement, immediate = false) => {
+      if (immediate) {
+        cancelScheduledLint();
+      }
       if (!isEnabledForSite()) {
         highlighter.clear();
         currentIssues = [];
@@ -242,6 +307,8 @@ export default defineContentScript({
         closeCard();
         return;
       }
+
+      ensureChromeAiStatus();
 
       const seq = ++requestSeq;
       if (immediate) {
@@ -266,10 +333,9 @@ export default defineContentScript({
           return;
         }
 
-        currentIssues = res.issues.filter((issue) => {
-          const key = `${issue.offset}:${issue.problemText}:${issue.lintKind}`;
-          return !sessionIgnoredKeys.has(key);
-        });
+        currentIssues = res.issues.filter(
+          (issue) => !sessionIgnoredKeys.has(getIgnoreKey(issue)),
+        );
 
         highlighter.render(el, currentText, currentSegments, currentIssues);
 
@@ -284,8 +350,15 @@ export default defineContentScript({
             anchorRect = null;
             isCardPinned = false;
           } else {
-            activeIssue = stillExists;
-            anchorRect = highlighter.getAnchorRectForIssue(stillExists.id);
+            const nextAnchor = highlighter.getAnchorRectForIssue(stillExists.id);
+            if (!nextAnchor) {
+              activeIssue = null;
+              anchorRect = null;
+              isCardPinned = false;
+            } else {
+              activeIssue = stillExists;
+              anchorRect = nextAnchor;
+            }
           }
         }
 
@@ -321,15 +394,27 @@ export default defineContentScript({
         }
         highlighter.syncScroll(activeEl);
         if (activeIssue) {
-          anchorRect = highlighter.getAnchorRectForIssue(activeIssue.id);
+          const nextAnchor = highlighter.getAnchorRectForIssue(activeIssue.id);
+          if (!nextAnchor) {
+            activeIssue = null;
+            anchorRect = null;
+            isCardPinned = false;
+          } else {
+            anchorRect = nextAnchor;
+          }
         }
         renderUi();
       });
     };
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => scheduleLayoutSync())
+        : null;
+
     // Mount isolated Shadow DOM UI
     const ui = await createShadowRootUi(ctx, {
-      name: 'grammarcheck-vn-ui',
+      name: UI_HOST_TAG,
       position: 'inline',
       anchor: 'body',
       onMount(container) {
@@ -346,27 +431,23 @@ export default defineContentScript({
     });
     ui.mount();
 
-    // Load initial settings & Chrome AI availability
+    // Load initial settings only; keep Offscreen/WASM lazy until user focuses an input
     try {
-      const [settingsRes, aiStatus] = await Promise.all([
-        chrome.runtime.sendMessage({
-          type: 'GET_SETTINGS',
-        } satisfies RuntimeMessage) as Promise<{
-          ok: boolean;
-          settings?: ExtensionSettings;
-        }>,
-        getChromeAiAvailability(),
-      ]);
+      const settingsRes = (await chrome.runtime.sendMessage({
+        type: 'GET_SETTINGS',
+      } satisfies RuntimeMessage)) as {
+        ok: boolean;
+        settings?: ExtensionSettings;
+      };
       if (settingsRes?.ok && settingsRes.settings) {
         settings = settingsRes.settings;
       }
-      chromeAiStatus = aiStatus;
     } catch {
       // Ignore startup errors
     }
 
     // Listen to settings updates from popup/background
-    chrome.runtime.onMessage.addListener((msg: RuntimeMessage) => {
+    const onRuntimeMessage = (msg: RuntimeMessage) => {
       if (msg.type === 'SETTINGS_UPDATED') {
         settings = msg.settings;
         if (!isEnabledForSite()) {
@@ -377,10 +458,12 @@ export default defineContentScript({
           runLintCheck(activeEl, true);
         }
       }
-    });
+    };
+    chrome.runtime.onMessage.addListener(onRuntimeMessage);
 
     // Track focusin across all inputs/textareas/contenteditable
-    document.addEventListener(
+    ctx.addEventListener(
+      document,
       'focusin',
       (e) => {
         const target = resolveEditableTarget(e.target);
@@ -388,7 +471,7 @@ export default defineContentScript({
           // Do not clear if user focused inside our own shadow UI
           const path = e.composedPath();
           const insideOurUi = path.some(
-            (n) => n instanceof HTMLElement && n.tagName === 'GRAMMARCHECK-VN-UI',
+            (n) => n instanceof HTMLElement && n.tagName === UI_HOST_TAG_UPPER,
           );
           if (!insideOurUi && activeEl) {
             clearActiveField();
@@ -397,22 +480,32 @@ export default defineContentScript({
         }
 
         if (activeEl !== target) {
+          resizeObserver?.disconnect();
           activeEl = target;
+          resizeObserver?.observe(target);
           currentIssues = [];
           closeCard();
         }
         runLintCheck(target, true);
       },
-      true,
+      { capture: true },
     );
 
-    document.addEventListener(
+    ctx.addEventListener(
+      document,
       'input',
       (e) => {
-        const target = resolveEditableTarget(e.target) ?? activeEl;
+        const resolved = resolveEditableTarget(e.target);
+        const target =
+          resolved ??
+          (e.target instanceof Node && activeEl && activeEl.contains(e.target)
+            ? activeEl
+            : null);
         if (!target) return;
         if (activeEl !== target) {
+          resizeObserver?.disconnect();
           activeEl = target;
+          resizeObserver?.observe(target);
         }
         const extracted = extractDocument(target);
         currentText = extracted.text;
@@ -425,12 +518,13 @@ export default defineContentScript({
         }
         scheduleLintCheck(target, 320);
       },
-      true,
+      { capture: true },
     );
 
     // Hit-test hover over highlighted error ranges
     let lastMoveCheck = 0;
-    document.addEventListener(
+    ctx.addEventListener(
+      document,
       'mousemove',
       (e) => {
         if (!activeEl || currentIssues.length === 0 || isMouseInCard || isCardPinned) {
@@ -466,14 +560,16 @@ export default defineContentScript({
       { passive: true },
     );
 
-    document.addEventListener(
+    ctx.addEventListener(
+      document,
       'click',
       (e) => {
+        if (!(e instanceof MouseEvent)) return;
         if (!activeEl || currentIssues.length === 0) return;
 
         const path = e.composedPath();
         const insideOurUi = path.some(
-          (n) => n instanceof HTMLElement && n.tagName === 'GRAMMARCHECK-VN-UI',
+          (n) => n instanceof HTMLElement && n.tagName === UI_HOST_TAG_UPPER,
         );
         if (insideOurUi) return;
 
@@ -484,31 +580,34 @@ export default defineContentScript({
           closeCard();
         }
       },
-      true,
+      { capture: true },
     );
 
-    document.addEventListener(
+    ctx.addEventListener(
+      document,
       'keydown',
       (e) => {
-        if (e.key === 'Escape' && activeIssue) {
+        if (e instanceof KeyboardEvent && e.key === 'Escape' && activeIssue) {
           closeCard();
         }
       },
-      true,
+      { capture: true },
     );
 
     // Sync mirror overlay & badge on scroll / resize
-    window.addEventListener('scroll', scheduleLayoutSync, {
+    ctx.addEventListener(window, 'scroll', scheduleLayoutSync, {
       capture: true,
       passive: true,
     });
-    window.addEventListener('resize', scheduleLayoutSync, { passive: true });
+    ctx.addEventListener(window, 'resize', scheduleLayoutSync, { passive: true });
 
     ctx.onInvalidated(() => {
       if (checkTimer !== null) window.clearTimeout(checkTimer);
       if (hoverOpenTimer !== null) window.clearTimeout(hoverOpenTimer);
       if (hoverCloseTimer !== null) window.clearTimeout(hoverCloseTimer);
       if (rafLayoutId !== null) window.cancelAnimationFrame(rafLayoutId);
+      resizeObserver?.disconnect();
+      chrome.runtime.onMessage.removeListener(onRuntimeMessage);
       highlighter.clear();
     });
   },

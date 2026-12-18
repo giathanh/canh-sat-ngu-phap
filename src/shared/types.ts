@@ -75,6 +75,21 @@ export type RuntimeMessage =
     }
   | {
       type: 'OFFSCREEN_PING';
+      dialect?: DialectKey;
+    }
+  | {
+      type: 'OFFSCREEN_AI_EXPLAIN';
+      sentenceContext: string;
+      problemText: string;
+      suggestions: string[];
+      englishHint: string;
+    }
+  | {
+      type: 'EXPLAIN_WITH_AI';
+      sentenceContext: string;
+      problemText: string;
+      suggestions: string[];
+      englishHint: string;
     }
   | {
       type: 'ADD_DICTIONARY_WORD';
