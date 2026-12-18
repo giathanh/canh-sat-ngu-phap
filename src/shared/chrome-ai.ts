@@ -18,6 +18,13 @@ interface LanguageModelStatic {
 const SYSTEM_PROMPT =
   'Bạn là trợ lý dạy ngữ pháp tiếng Anh. Giải thích ngắn gọn, dễ hiểu bằng tiếng Việt (tối đa 2-3 câu) vì sao đoạn được đánh dấu bị sai và cách sửa đúng.';
 
+// Chrome's LanguageModel API requires explicit expectedInputs/expectedOutputs
+// with a supported language code ([de, en, es, fr, ja]); 'vi' is not yet listed.
+const LANGUAGE_MODEL_OPTIONS = {
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+};
+
 function getLanguageModelApi(): {
   api: LanguageModelStatic;
   isModern: boolean;
@@ -36,7 +43,9 @@ export async function getChromeAiAvailability(): Promise<ChromeAiAvailability> {
   if (!found?.api.availability) return 'unavailable';
 
   try {
-    const status = await found.api.availability();
+    const status = await found.api.availability(
+      found.isModern ? LANGUAGE_MODEL_OPTIONS : undefined,
+    );
     if (status === 'available' || status === 'readily') return 'available';
     if (status === 'downloadable' || status === 'downloading' || status === 'after-download') {
       return 'downloadable';
@@ -64,6 +73,7 @@ export async function explainGrammarWithChromeAi(params: {
     session = await found.api.create(
       found.isModern
         ? {
+            ...LANGUAGE_MODEL_OPTIONS,
             initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }],
           }
         : {
