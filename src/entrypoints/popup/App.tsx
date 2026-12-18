@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   downloadChromeAiModel,
+  downloadTranslator,
   getChromeAiAvailability,
+  getTranslatorAvailability,
   type ChromeAiAvailability,
 } from '../../shared/chrome-ai';
 import {
@@ -11,6 +13,7 @@ import {
   type ExtensionSettings,
   type RuntimeMessage,
 } from '../../shared/types';
+import { ModelDownload } from './ModelDownload';
 
 const DIALECT_LABELS: { value: DialectKey; label: string }[] = [
   { value: 'american', label: 'English (US)' },
@@ -27,9 +30,8 @@ export default function App() {
   const [newWord, setNewWord] = useState('');
   const [showDict, setShowDict] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [modelRequested, setModelRequested] = useState(false);
-  const [modelProgress, setModelProgress] = useState<number | null>(null);
-  const [modelError, setModelError] = useState<string | null>(null);
+  const [translatorStatus, setTranslatorStatus] =
+    useState<ChromeAiAvailability | null>(null);
 
   const aiStatus = engineStatus?.chromeAiStatus;
   const setAiStatus = (chromeAiStatus: ChromeAiAvailability) =>
@@ -62,32 +64,9 @@ export default function App() {
         if (res?.ok && res.status) setEngineStatus(res.status);
       })
       .catch(() => {});
+
+    getTranslatorAvailability().then(setTranslatorStatus);
   }, []);
-
-  // A download started earlier keeps running after the popup closes, so poll for completion
-  useEffect(() => {
-    if (aiStatus !== 'downloading') return;
-    const timer = setInterval(() => {
-      getChromeAiAvailability().then(setAiStatus);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [aiStatus]);
-
-  const handleDownloadModel = async () => {
-    setModelError(null);
-    setModelProgress(null);
-    setModelRequested(true);
-    try {
-      // Must stay the first await: create() needs the click's user activation
-      await downloadChromeAiModel(setModelProgress);
-      setAiStatus('available');
-    } catch (err) {
-      setModelError(err instanceof Error ? err.message : String(err));
-      setAiStatus(await getChromeAiAvailability());
-    } finally {
-      setModelRequested(false);
-    }
-  };
 
   const updateSettings = async (patch: Partial<ExtensionSettings>) => {
     setErrorMsg(null);
@@ -282,64 +261,28 @@ export default function App() {
           )}
         </div>
 
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-700">Chrome Built-in AI</span>
-          {engineStatus === null ? (
-            <span className="text-slate-400">...</span>
-          ) : engineStatus.chromeAiStatus === 'available' ? (
-            <span className="text-violet-600 font-semibold">Sẵn sàng</span>
-          ) : modelRequested || engineStatus.chromeAiStatus === 'downloading' ? (
-            <span className="text-amber-600 font-medium">Đang tải model</span>
-          ) : engineStatus.chromeAiStatus === 'downloadable' ? (
-            <span className="text-amber-600 font-medium">Cần tải model</span>
-          ) : (
-            <span className="text-slate-400">Chưa bật</span>
-          )}
-        </div>
+        <ModelDownload
+          label="Chrome Built-in AI"
+          modelName="Gemini Nano"
+          description="Cần tải Gemini Nano một lần (vài GB) để dùng AI giải thích sâu. Ổ đĩa cần trống ít nhất 22 GB và mạng không giới hạn dung lượng."
+          unavailableLabel="Chưa bật"
+          status={aiStatus ?? null}
+          onStatusChange={setAiStatus}
+          checkStatus={getChromeAiAvailability}
+          download={downloadChromeAiModel}
+        />
 
-        {(aiStatus === 'downloadable' || aiStatus === 'downloading') && (
-          <div className="space-y-1.5 pt-0.5">
-            <p className="text-[11px] text-amber-600 leading-snug">
-              {modelRequested || aiStatus === 'downloading'
-                ? 'Chrome đang tải Gemini Nano. Bạn có thể đóng popup này, Chrome vẫn tải tiếp.'
-                : 'Cần tải Gemini Nano một lần (vài GB) để dùng AI giải thích sâu. Ổ đĩa cần trống ít nhất 22 GB và mạng không giới hạn dung lượng.'}
-            </p>
-            {modelRequested ? (
-              <div className="flex items-center gap-2">
-                <progress
-                  className="flex-1 h-1.5 accent-violet-600"
-                  aria-label="Tiến độ tải Gemini Nano"
-                  max={1}
-                  value={modelProgress ?? undefined}
-                />
-                <span className="text-[11px] text-slate-500 tabular-nums">
-                  {modelProgress === null
-                    ? 'Đang chờ...'
-                    : modelProgress >= 1
-                      ? 'Đang cài...'
-                      : `${Math.floor(modelProgress * 100)}%`}
-                </span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleDownloadModel}
-                className="w-full px-2.5 py-1.5 rounded-md text-xs font-medium bg-violet-600 text-white cursor-pointer"
-              >
-                {aiStatus === 'downloading' ? 'Xem tiến độ' : 'Tải Gemini Nano'}
-              </button>
-            )}
-          </div>
-        )}
-
-        {modelError && (
-          <p className="text-[11px] text-rose-600 leading-snug pt-0.5 break-words">
-            Không tải được model: {modelError} Xem chi tiết tại{' '}
-            <code className="text-[10px] bg-slate-100 px-1 rounded">
-              chrome://on-device-internals
-            </code>
-            .
-          </p>
+        {aiStatus && aiStatus !== 'unavailable' && (
+          <ModelDownload
+            label="Dịch giải thích Anh → Việt"
+            modelName="gói tiếng Việt"
+            description="Cần tải gói dịch một lần để AI giải thích bằng tiếng Việt. Nếu chưa tải, lời giải thích sẽ hiện bằng tiếng Anh."
+            unavailableLabel="Không hỗ trợ"
+            status={translatorStatus}
+            onStatusChange={setTranslatorStatus}
+            checkStatus={getTranslatorAvailability}
+            download={downloadTranslator}
+          />
         )}
 
         {engineStatus && engineStatus.chromeAiStatus === 'unavailable' && (

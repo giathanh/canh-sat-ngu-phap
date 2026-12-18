@@ -203,7 +203,8 @@ export default defineBackground(() => {
       if (
         message.type === 'OFFSCREEN_LINT' ||
         message.type === 'OFFSCREEN_PING' ||
-        message.type === 'OFFSCREEN_AI_EXPLAIN'
+        message.type === 'OFFSCREEN_AI_EXPLAIN' ||
+        message.type === 'OFFSCREEN_AI_REWRITE'
       ) {
         return false;
       }
@@ -221,6 +222,20 @@ export default defineBackground(() => {
           )
           .then(sendResponse)
           .catch(() => sendResponse({ ok: false, explanation: null }));
+        return true;
+      }
+
+      if (message.type === 'REWRITE_WITH_AI') {
+        ensureOffscreenDocument()
+          .then(() =>
+            chrome.runtime.sendMessage({
+              type: 'OFFSCREEN_AI_REWRITE',
+              text: message.text,
+              tone: message.tone,
+            } satisfies RuntimeMessage),
+          )
+          .then(sendResponse)
+          .catch(() => sendResponse({ ok: false, rewrite: null }));
         return true;
       }
 

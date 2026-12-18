@@ -6,7 +6,7 @@ import type {
   IssueSuggestion,
   RuntimeMessage,
 } from '../../../shared/types';
-import type { ChromeAiAvailability } from '../../../shared/chrome-ai';
+import type { AiExplanation, ChromeAiAvailability } from '../../../shared/chrome-ai';
 
 const CATEGORY_COLORS: Record<IssueCategory, string> = {
   spelling: '#ef4444',
@@ -48,12 +48,14 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
     y: anchorRect.bottom + 8,
   });
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiExplanation, setAiExplanation] = useState<string | null>(null);
+  const [aiExplanation, setAiExplanation] = useState<AiExplanation | null>(null);
+  const [aiFailed, setAiFailed] = useState(false);
   const currentIssueIdRef = useRef(issue.id);
 
   useEffect(() => {
     currentIssueIdRef.current = issue.id;
     setAiExplanation(null);
+    setAiFailed(false);
     setAiLoading(false);
   }, [issue.id]);
 
@@ -72,8 +74,9 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
     }).then(({ x, y }) => {
       setPos({ x, y });
     });
-  }, [anchorRect, issue.id, aiExplanation]);
+  }, [anchorRect, issue.id, aiExplanation, aiFailed]);
 
+  const aiCorrection = aiExplanation?.correction;
   const canAddDictionary =
     (issue.category === 'spelling' || issue.lintKind === 'Spelling' || issue.lintKind === 'Typo') &&
     !/\s/.test(issue.problemText.trim());
@@ -81,22 +84,24 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
   const handleDeepAiExplain = async () => {
     const requestedIssueId = issue.id;
     setAiLoading(true);
+    setAiFailed(false);
     try {
       const res = (await chrome.runtime.sendMessage({
         type: 'EXPLAIN_WITH_AI',
         sentenceContext,
         problemText: issue.problemText,
-        suggestions: issue.suggestions.map((s) => s.label),
+        suggestions: issue.suggestions.map((s) =>
+          s.kind === 'remove' ? `(delete "${issue.problemText}")` : s.label,
+        ),
         englishHint: issue.messageEn,
-      } satisfies RuntimeMessage)) as { ok?: boolean; explanation?: string | null };
+      } satisfies RuntimeMessage)) as { ok?: boolean; explanation?: AiExplanation | null };
 
       if (currentIssueIdRef.current !== requestedIssueId) return;
-      setAiExplanation(
-        res?.explanation ?? 'Không thể tạo giải thích AI lúc này. Hãy thử lại sau.',
-      );
+      if (res?.explanation) setAiExplanation(res.explanation);
+      else setAiFailed(true);
     } catch {
       if (currentIssueIdRef.current !== requestedIssueId) return;
-      setAiExplanation('Không thể tạo giải thích AI lúc này. Hãy thử lại sau.');
+      setAiFailed(true);
     } finally {
       if (currentIssueIdRef.current === requestedIssueId) {
         setAiLoading(false);
@@ -162,7 +167,41 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
           <p className="gc-explanation-en">EN: {issue.messageEn}</p>
         )}
 
-        {aiExplanation && <div className="gc-ai-box">{aiExplanation}</div>}
+        {aiFailed && (
+          <div className="gc-ai-box">
+            Không thể tạo giải thích AI lúc này. Hãy thử lại sau.
+          </div>
+        )}
+        {aiExplanation && (
+          <div className="gc-ai-box">
+            {aiCorrection && (
+              <div className="gc-ai-fix">
+                <span>AI gợi ý sửa:</span>
+                <button
+                  type="button"
+                  className="gc-sug-btn"
+                  onClick={() =>
+                    onApply(issue, {
+                      kind: 'replace',
+                      replacementText: aiCorrection,
+                      label: aiCorrection,
+                    })
+                  }
+                >
+                  {aiCorrection}
+                </button>
+              </div>
+            )}
+            {(showVietnamese && aiExplanation.vi) || aiExplanation.en}
+          </div>
+        )}
+        {aiExplanation && showVietnamese && (
+          <p className="gc-explanation-en">
+            {aiExplanation.vi
+              ? `EN: ${aiExplanation.en}`
+              : 'Chưa dịch được sang tiếng Việt. Hãy kiểm tra gói dịch trong popup của extension.'}
+          </p>
+        )}
       </div>
 
       <div className="gc-card-footer">

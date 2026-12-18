@@ -1,6 +1,8 @@
 import React from 'react';
 import type { GrammarIssue, IssueSuggestion } from '../../../shared/types';
 import type { ChromeAiAvailability } from '../../../shared/chrome-ai';
+import type { RewriteSelection, RewriteTarget } from '../rewrite-target';
+import { RewriteCard } from './RewriteCard';
 import { StatusBadge } from './StatusBadge';
 import { SuggestionCard } from './SuggestionCard';
 
@@ -14,11 +16,14 @@ export interface OverlayState {
   sentenceContext: string;
   showVietnamese: boolean;
   chromeAiStatus: ChromeAiAvailability;
+  rewrite: { selection: RewriteSelection; anchorRect: DOMRect } | null;
 }
 
 interface ContentOverlayAppProps {
   state: OverlayState;
   onBadgeClick: () => void;
+  onRewriteClick: (anchorRect: DOMRect) => void;
+  onRewriteReplace: (target: RewriteTarget, replacement: string) => boolean;
   onApply: (issue: GrammarIssue, suggestion: IssueSuggestion) => void;
   onIgnore: (issue: GrammarIssue) => void;
   onAddDictionary: (word: string) => void;
@@ -30,6 +35,8 @@ interface ContentOverlayAppProps {
 export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
   state,
   onBadgeClick,
+  onRewriteClick,
+  onRewriteReplace,
   onApply,
   onIgnore,
   onAddDictionary,
@@ -45,6 +52,19 @@ export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
           issueCount={state.issues.length}
           loading={state.loading}
           onClick={onBadgeClick}
+          onRewriteClick={
+            state.chromeAiStatus === 'available' ? onRewriteClick : undefined
+          }
+        />
+      )}
+
+      {state.rewrite && (
+        <RewriteCard
+          selection={state.rewrite.selection}
+          anchorRect={state.rewrite.anchorRect}
+          showVietnamese={state.showVietnamese}
+          onReplace={onRewriteReplace}
+          onClose={onCloseCard}
         />
       )}
 

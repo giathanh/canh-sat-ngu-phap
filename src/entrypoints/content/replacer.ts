@@ -9,7 +9,7 @@ import { isTextInputElement } from './tracker';
  */
 export function applyIssueSuggestion(
   el: EditableElement,
-  issue: GrammarIssue,
+  issue: Pick<GrammarIssue, 'offset' | 'length' | 'problemText'>,
   suggestion: IssueSuggestion,
 ): boolean {
   const { text, segments } = extractDocument(el);

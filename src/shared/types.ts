@@ -1,4 +1,4 @@
-import type { ChromeAiAvailability } from './chrome-ai';
+import type { ChromeAiAvailability, RewriteTone } from './chrome-ai';
 
 export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style';
 
@@ -92,6 +92,16 @@ export type RuntimeMessage =
       problemText: string;
       suggestions: string[];
       englishHint: string;
+    }
+  | {
+      type: 'REWRITE_WITH_AI';
+      text: string;
+      tone: RewriteTone;
+    }
+  | {
+      type: 'OFFSCREEN_AI_REWRITE';
+      text: string;
+      tone: RewriteTone;
     }
   | {
       type: 'ADD_DICTIONARY_WORD';

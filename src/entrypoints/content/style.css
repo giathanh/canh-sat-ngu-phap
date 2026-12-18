@@ -62,6 +62,34 @@
   color: #64748b;
 }
 
+.gc-badge--rewrite {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  padding: 0;
+}
+
+.gc-rewrite-source {
+  margin: 0;
+  max-height: 72px;
+  overflow-y: auto;
+  font-size: 12px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.gc-tone-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gc-ai-btn[aria-pressed='true'],
+.gc-ai-btn[aria-pressed='true']:hover {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #ffffff;
+}
+
 .gc-spinner {
   width: 12px;
   height: 12px;
@@ -201,6 +229,14 @@
   font-size: 11px;
   color: #64748b;
   line-height: 1.4;
+}
+
+.gc-ai-fix {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .gc-ai-box {

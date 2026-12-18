@@ -3,6 +3,7 @@ import { slimBinary } from 'harper.js/slimBinary';
 import {
   explainGrammarWithChromeAi,
   getChromeAiAvailability,
+  rewriteWithChromeAi,
 } from '../../shared/chrome-ai';
 import type {
   DialectKey,
@@ -10,6 +11,7 @@ import type {
   IssueSuggestion,
   RuntimeMessage,
 } from '../../shared/types';
+import { isOneEditApart } from '../../shared/edit-distance';
 import { explainInVietnamese } from '../../shared/vi-explainer';
 
 let linter: LocalLinter | null = null;
@@ -137,6 +139,51 @@ function mapSuggestion(
   };
 }
 
+interface SpellingFix {
+  replacement: string;
+  messageEn: string;
+}
+
+/**
+ * Harper's dedup keeps "verybody -> very body" and drops the better "everybody".
+ * Recover the spelling fix when Harper has exactly one candidate, one edit away;
+ * otherwise splitting the word ("nextweek -> next week") is the more likely fix.
+ */
+async function findHiddenSpellingFixes(
+  instance: LocalLinter,
+  text: string,
+  lints: Array<Lint | undefined>,
+): Promise<Map<string, SpellingFix>> {
+  const fixes = new Map<string, SpellingFix>();
+  const hasGluedWord = lints.some(
+    (lint) => lint?.lint_kind() === 'Typo' && !/\s/.test(lint.get_problem_text()),
+  );
+  if (!hasGluedWord) return fixes;
+
+  const all: Lint[] = await instance.lint(text, { language: 'plaintext', dedup: false });
+  for (const lint of all) {
+    if (lint.lint_kind() === 'Spelling') {
+      const span = lint.span();
+      const suggestions = lint.suggestions();
+      const replacement = suggestions[0]?.get_replacement_text();
+      if (
+        suggestions.length === 1 &&
+        replacement &&
+        isOneEditApart(lint.get_problem_text(), replacement)
+      ) {
+        fixes.set(`${span.start}:${span.end}`, {
+          replacement,
+          messageEn: lint.message(),
+        });
+      }
+      for (const sug of suggestions) sug.free();
+      span.free();
+    }
+    lint.free();
+  }
+  return fixes;
+}
+
 async function lintText(
   text: string,
   dialect: DialectKey,
@@ -156,6 +203,8 @@ async function lintText(
   const ignoredSet = new Set(ignoredHashes);
 
   try {
+    const spellingFixes = await findHiddenSpellingFixes(instance, text, lints);
+
     for (let i = 0; i < lints.length; i++) {
       const lint = lints[i];
       if (!lint) continue;
@@ -177,10 +226,17 @@ async function lintText(
         }
 
         const problemText = lint.get_problem_text();
-        const lintKind = lint.lint_kind();
-        const messageEn = lint.message();
+        const spellingFix =
+          lint.lint_kind() === 'Typo' ? spellingFixes.get(`${start}:${end}`) : undefined;
+        const lintKind = spellingFix ? 'Spelling' : lint.lint_kind();
+        const messageEn = spellingFix?.messageEn ?? lint.message();
 
         const suggestions: IssueSuggestion[] = [];
+        if (spellingFix) {
+          suggestions.push(
+            mapSuggestion(SuggestionKind.Replace, spellingFix.replacement, problemText),
+          );
+        }
         for (const sug of rawSuggestions.slice(0, 5)) {
           suggestions.push(
             mapSuggestion(sug.kind(), sug.get_replacement_text(), problemText),
@@ -275,6 +331,13 @@ chrome.runtime.onMessage.addListener(
             error: err instanceof Error ? err.message : String(err),
           });
         });
+      return true;
+    }
+
+    if (message.type === 'OFFSCREEN_AI_REWRITE') {
+      rewriteWithChromeAi({ text: message.text, tone: message.tone })
+        .then((rewrite) => sendResponse({ ok: Boolean(rewrite), rewrite }))
+        .catch(() => sendResponse({ ok: false, rewrite: null }));
       return true;
     }
 

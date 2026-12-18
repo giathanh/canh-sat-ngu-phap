@@ -13,6 +13,11 @@ import {
 } from '../../shared/types';
 import { HighlightRenderer } from './highlighter';
 import { applyIssueSuggestion } from './replacer';
+import {
+  getSelectionOffsets,
+  pickRewriteTarget,
+  type RewriteTarget,
+} from './rewrite-target';
 import { extractDocument, type TextSegment } from './text-mapper';
 import { resolveEditableTarget, type EditableElement } from './tracker';
 import { ContentOverlayApp, type OverlayState } from './ui/ContentOverlayApp';
@@ -66,6 +71,7 @@ export default defineContentScript({
     let currentIssues: GrammarIssue[] = [];
     let activeIssue: GrammarIssue | null = null;
     let anchorRect: DOMRect | null = null;
+    let rewrite: OverlayState['rewrite'] = null;
     let isLoading = false;
     let isCardPinned = false;
     let isMouseInCard = false;
@@ -141,12 +147,15 @@ export default defineContentScript({
         sentenceContext,
         showVietnamese: settings.vietnameseExplanation,
         chromeAiStatus,
+        rewrite: enabled ? rewrite : null,
       };
 
       reactRoot.render(
         React.createElement(ContentOverlayApp, {
           state,
           onBadgeClick: handleBadgeClick,
+          onRewriteClick: handleRewriteClick,
+          onRewriteReplace: handleRewriteReplace,
           onApply: handleApplySuggestion,
           onIgnore: handleIgnoreIssue,
           onAddDictionary: handleAddDictionary,
@@ -169,6 +178,7 @@ export default defineContentScript({
     };
 
     const closeCard = () => {
+      rewrite = null;
       activeIssue = null;
       anchorRect = null;
       isCardPinned = false;
@@ -197,6 +207,7 @@ export default defineContentScript({
         rect ?? highlighter.getAnchorRectForIssue(issue.id);
       if (!resolvedRect) return;
 
+      rewrite = null;
       activeIssue = issue;
       anchorRect = resolvedRect;
       isCardPinned = pin;
@@ -219,6 +230,37 @@ export default defineContentScript({
         const rect = highlighter.getAnchorRectForIssue(first.id);
         openCardForIssue(first, rect, true);
       }
+    };
+
+    const handleRewriteClick = (buttonRect: DOMRect) => {
+      if (!activeEl) return;
+      const wasOpen = rewrite !== null;
+      closeCard();
+      if (wasOpen) return;
+
+      const { text, segments } = extractDocument(activeEl);
+      rewrite = {
+        selection: pickRewriteTarget(text, getSelectionOffsets(activeEl, segments)),
+        anchorRect: buttonRect,
+      };
+      renderUi();
+    };
+
+    const handleRewriteReplace = (
+      target: RewriteTarget,
+      replacement: string,
+    ): boolean => {
+      if (!activeEl) return false;
+      const applied = applyIssueSuggestion(
+        activeEl,
+        { offset: target.offset, length: target.length, problemText: target.text },
+        { kind: 'replace', replacementText: replacement, label: replacement },
+      );
+      if (applied) {
+        closeCard();
+        runLintCheck(activeEl, true);
+      }
+      return applied;
     };
 
     const handleApplySuggestion = (
@@ -515,6 +557,8 @@ export default defineContentScript({
           currentIssues = [];
           highlighter.clear();
           closeCard();
+        } else if (rewrite) {
+          closeCard();
         }
         scheduleLintCheck(target, 320);
       },
@@ -527,7 +571,7 @@ export default defineContentScript({
       document,
       'mousemove',
       (e) => {
-        if (!activeEl || currentIssues.length === 0 || isMouseInCard || isCardPinned) {
+        if (!activeEl || currentIssues.length === 0 || isMouseInCard || isCardPinned || rewrite) {
           return;
         }
         const now = performance.now();
@@ -565,7 +609,7 @@ export default defineContentScript({
       'click',
       (e) => {
         if (!(e instanceof MouseEvent)) return;
-        if (!activeEl || currentIssues.length === 0) return;
+        if (!activeEl || (currentIssues.length === 0 && !rewrite)) return;
 
         const path = e.composedPath();
         const insideOurUi = path.some(
@@ -576,7 +620,7 @@ export default defineContentScript({
         const hit = highlighter.getIssueAtPoint(e.clientX, e.clientY);
         if (hit) {
           openCardForIssue(hit.issue, hit.rects[0] ?? null, true);
-        } else if (activeIssue) {
+        } else if (activeIssue || rewrite) {
           closeCard();
         }
       },
@@ -587,7 +631,7 @@ export default defineContentScript({
       document,
       'keydown',
       (e) => {
-        if (e instanceof KeyboardEvent && e.key === 'Escape' && activeIssue) {
+        if (e instanceof KeyboardEvent && e.key === 'Escape' && (activeIssue || rewrite)) {
           closeCard();
         }
       },

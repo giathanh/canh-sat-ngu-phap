@@ -5,6 +5,8 @@ interface StatusBadgeProps {
   issueCount: number;
   loading: boolean;
   onClick: () => void;
+  /** Omitted when the on-device model is not ready. */
+  onRewriteClick?: (anchorRect: DOMRect) => void;
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
@@ -12,6 +14,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   issueCount,
   loading,
   onClick,
+  onRewriteClick,
 }) => {
   if (!rect || rect.width < 60 || rect.height < 18) return null;
 
@@ -29,22 +32,37 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   }
 
   return (
-    <button
-      type="button"
-      className={`gc-badge ${variantClass}`}
-      style={{ top: `${top}px`, left: `${left}px` }}
-      title={title}
-      aria-label={title}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-    >
-      {loading ? (
-        <span className="gc-spinner" />
-      ) : issueCount > 0 ? (
-        <span>{issueCount}</span>
-      ) : (
-        <span>✓</span>
+    <>
+      {onRewriteClick && (
+        <button
+          type="button"
+          className="gc-badge gc-badge--rewrite"
+          style={{ top: `${top}px`, left: `${Math.max(6, left - 30)}px` }}
+          title="Viết lại câu bằng AI"
+          aria-label="Viết lại câu bằng AI"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => onRewriteClick(e.currentTarget.getBoundingClientRect())}
+        >
+          ✨
+        </button>
       )}
-    </button>
+      <button
+        type="button"
+        className={`gc-badge ${variantClass}`}
+        style={{ top: `${top}px`, left: `${left}px` }}
+        title={title}
+        aria-label={title}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onClick}
+      >
+        {loading ? (
+          <span className="gc-spinner" />
+        ) : issueCount > 0 ? (
+          <span>{issueCount}</span>
+        ) : (
+          <span>✓</span>
+        )}
+      </button>
+    </>
   );
 };
