@@ -1,0 +1,79 @@
+export type EditableElement =
+  | HTMLTextAreaElement
+  | HTMLInputElement
+  | HTMLElement;
+
+const ALLOWED_INPUT_TYPES = new Set(['', 'text', 'search']);
+
+const SENSITIVE_AUTOCOMPLETE = new Set([
+  'cc-number',
+  'cc-csc',
+  'cc-exp',
+  'cc-exp-month',
+  'cc-exp-year',
+  'new-password',
+  'current-password',
+  'one-time-code',
+]);
+
+const CODE_EDITOR_SELECTOR = [
+  '.monaco-editor',
+  '.CodeMirror',
+  '.cm-editor',
+  '.ace_editor',
+  'pre',
+  'code',
+  '[data-gramm="false"]',
+  '[data-enable-grammarly="false"]',
+].join(',');
+
+export function resolveEditableTarget(node: EventTarget | null): EditableElement | null {
+  if (!(node instanceof HTMLElement)) return null;
+
+  // Ignore our own extension UI
+  if (node.closest('[data-gc-ui], [data-gc-mirror]')) {
+    return null;
+  }
+
+  if (node instanceof HTMLTextAreaElement) {
+    if (node.disabled || node.readOnly) return null;
+    if (node.closest(CODE_EDITOR_SELECTOR)) return null;
+    return isVisibleEnough(node) ? node : null;
+  }
+
+  if (node instanceof HTMLInputElement) {
+    const type = (node.getAttribute('type') ?? '').toLowerCase();
+    if (!ALLOWED_INPUT_TYPES.has(type)) return null;
+    if (node.disabled || node.readOnly) return null;
+
+    const ac = (node.getAttribute('autocomplete') ?? '').toLowerCase();
+    if (SENSITIVE_AUTOCOMPLETE.has(ac)) return null;
+    if (node.getAttribute('inputmode') === 'numeric') return null;
+    if (node.closest(CODE_EDITOR_SELECTOR)) return null;
+
+    return isVisibleEnough(node) ? node : null;
+  }
+
+  if (node.isContentEditable) {
+    // Walk up to the outermost contentEditable root
+    let root: HTMLElement = node;
+    while (root.parentElement && root.parentElement.isContentEditable) {
+      root = root.parentElement;
+    }
+    if (root.closest(CODE_EDITOR_SELECTOR)) return null;
+    return isVisibleEnough(root) ? root : null;
+  }
+
+  return null;
+}
+
+function isVisibleEnough(el: HTMLElement): boolean {
+  const rect = el.getBoundingClientRect();
+  return rect.width >= 60 && rect.height >= 18;
+}
+
+export function isTextInputElement(
+  el: EditableElement,
+): el is HTMLTextAreaElement | HTMLInputElement {
+  return el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+}
