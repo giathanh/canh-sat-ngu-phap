@@ -1,3 +1,5 @@
+import type { ChromeAiAvailability } from './chrome-ai';
+
 export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style';
 
 export type DialectKey =
@@ -57,7 +59,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 export interface EngineStatus {
   harperReady: boolean;
   harperError?: string;
-  chromeAiStatus: 'available' | 'downloadable' | 'unavailable';
+  chromeAiStatus: ChromeAiAvailability;
 }
 
 export type RuntimeMessage =

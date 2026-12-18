@@ -3,7 +3,11 @@
  * Gracefully degrades to 'unavailable' on browsers where Built-in AI is not enabled.
  */
 
-export type ChromeAiAvailability = 'available' | 'downloadable' | 'unavailable';
+export type ChromeAiAvailability =
+  | 'available'
+  | 'downloadable'
+  | 'downloading'
+  | 'unavailable';
 
 interface LanguageModelSession {
   prompt(input: string): Promise<string>;
@@ -47,13 +51,37 @@ export async function getChromeAiAvailability(): Promise<ChromeAiAvailability> {
       found.isModern ? LANGUAGE_MODEL_OPTIONS : undefined,
     );
     if (status === 'available' || status === 'readily') return 'available';
-    if (status === 'downloadable' || status === 'downloading' || status === 'after-download') {
-      return 'downloadable';
-    }
+    if (status === 'downloading') return 'downloading';
+    if (status === 'downloadable' || status === 'after-download') return 'downloadable';
     return 'unavailable';
   } catch {
     return 'unavailable';
   }
+}
+
+/**
+ * Triggers the Gemini Nano download. Chrome never fetches the model on its own:
+ * the download only starts on the first create() call, which needs user activation.
+ * Call this directly from a click handler, with nothing awaited beforehand.
+ * Resolves once the model is ready to use; rejects with Chrome's error otherwise.
+ */
+export async function downloadChromeAiModel(
+  onProgress: (fraction: number) => void,
+): Promise<void> {
+  const found = getLanguageModelApi();
+  if (!found?.api.create) {
+    throw new Error('Trình duyệt không hỗ trợ Chrome Built-in AI.');
+  }
+
+  const session = await found.api.create({
+    ...(found.isModern ? LANGUAGE_MODEL_OPTIONS : {}),
+    monitor(m: EventTarget) {
+      m.addEventListener('downloadprogress', (e) => {
+        onProgress((e as ProgressEvent).loaded);
+      });
+    },
+  });
+  session.destroy?.();
 }
 
 export async function explainGrammarWithChromeAi(params: {

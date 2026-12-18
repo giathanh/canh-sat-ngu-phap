@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  downloadChromeAiModel,
   explainGrammarWithChromeAi,
   getChromeAiAvailability,
 } from '../src/shared/chrome-ai';
@@ -54,5 +55,38 @@ describe('chrome-ai', () => {
       }),
     );
     expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  it('distinguishes an in-progress download from one not started', async () => {
+    g.LanguageModel = { availability: vi.fn().mockResolvedValue('downloading') };
+    expect(await getChromeAiAvailability()).toBe('downloading');
+    g.LanguageModel = { availability: vi.fn().mockResolvedValue('downloadable') };
+    expect(await getChromeAiAvailability()).toBe('downloadable');
+  });
+
+  it('starts the model download synchronously and reports progress', async () => {
+    const destroy = vi.fn();
+    const availability = vi.fn();
+    const create = vi.fn(async (opts: { monitor: (m: EventTarget) => void }) => {
+      const target = new EventTarget();
+      opts.monitor(target);
+      target.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded: 0.5 }));
+      return { prompt: vi.fn(), destroy };
+    });
+    g.LanguageModel = { availability, create };
+
+    const onProgress = vi.fn();
+    const pending = downloadChromeAiModel(onProgress);
+    // Awaiting anything first would lose the click's user activation
+    expect(create).toHaveBeenCalledOnce();
+    await pending;
+
+    expect(onProgress).toHaveBeenCalledWith(0.5);
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  it('surfaces the download error from Chrome', async () => {
+    g.LanguageModel = { create: vi.fn().mockRejectedValue(new Error('not enough space')) };
+    await expect(downloadChromeAiModel(() => {})).rejects.toThrow('not enough space');
   });
 });

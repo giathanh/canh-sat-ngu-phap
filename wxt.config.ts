@@ -15,7 +15,7 @@ export default defineConfig({
     short_name: 'Cảnh Sát Ngữ Pháp',
     description:
       'Chú gấu trúc cảnh sát soi lỗi chính tả & ngữ pháp tiếng Anh 100% offline trên Chrome, giải thích bằng tiếng Việt.',
-    version: '0.1.0',
+    version: '0.1.1',
     icons: {
       16: 'icons/icon-16.png',
       32: 'icons/icon-32.png',
