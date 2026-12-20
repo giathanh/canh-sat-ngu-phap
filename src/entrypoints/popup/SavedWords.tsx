@@ -1,0 +1,79 @@
+import React, { useState } from 'react';
+import { useSavedWords } from '../../shared/ui/useSavedWords';
+import { SavedWordItem } from './SavedWordItem';
+
+/** The popup is small, so it lists only the latest words; the full list has its own page. */
+const RECENT_COUNT = 5;
+
+async function openVocabularyPage() {
+  const url = chrome.runtime.getURL('/vocabulary.html');
+  const [existing] = await chrome.runtime.getContexts({
+    contextTypes: [chrome.runtime.ContextType.TAB],
+    documentUrls: [url],
+  });
+  if (existing) {
+    await chrome.tabs.update(existing.tabId, { active: true });
+    await chrome.windows.update(existing.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+  window.close();
+}
+
+export function SavedWords() {
+  const { words, error, removeWord } = useSavedWords();
+  const [show, setShow] = useState(false);
+  const [openWord, setOpenWord] = useState<string | null>(null);
+  const count = words?.length ?? 0;
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-expanded={show}
+        className="w-full flex items-center justify-between text-xs font-medium text-slate-700 cursor-pointer"
+      >
+        <span>Từ vựng đã lưu ({count})</span>
+        <span className="text-slate-400">{show ? '▲' : '▼'}</span>
+      </button>
+
+      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+
+      {show && words && count === 0 && (
+        <p className="text-[11px] text-slate-500">
+          Chưa có từ nào. Hãy bôi đen một từ tiếng Anh trên trang web rồi bấm “Lưu từ”.
+        </p>
+      )}
+
+      {show && words && count > 0 && (
+        <>
+          {count > RECENT_COUNT && (
+            <p className="text-[11px] text-slate-500">{RECENT_COUNT} từ lưu gần đây nhất</p>
+          )}
+          <ul className="divide-y divide-slate-100">
+            {words.slice(0, RECENT_COUNT).map((item) => (
+              <SavedWordItem
+                key={item.word}
+                item={item}
+                isOpen={openWord === item.word}
+                onToggle={() => setOpenWord(openWord === item.word ? null : item.word)}
+                onRemove={() => void removeWord(item.word)}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {count > 0 && (
+        <button
+          type="button"
+          onClick={() => void openVocabularyPage()}
+          className="w-full px-2.5 py-1.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+        >
+          Xem tất cả ở trang riêng
+        </button>
+      )}
+    </div>
+  );
+}

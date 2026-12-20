@@ -1,10 +1,12 @@
 import React from 'react';
 import type { GrammarIssue, IssueSuggestion } from '../../../shared/types';
 import type { ChromeAiAvailability } from '../../../shared/chrome-ai';
+import type { DictionaryResult } from '../../../shared/dictionary';
 import type { RewriteSelection, RewriteTarget } from '../rewrite-target';
 import { RewriteCard } from './RewriteCard';
 import { StatusBadge } from './StatusBadge';
 import { SuggestionCard } from './SuggestionCard';
+import { WordCard } from './WordCard';
 
 export interface OverlayState {
   activeRect: DOMRect | null;
@@ -18,6 +20,15 @@ export interface OverlayState {
   showVietnamese: boolean;
   chromeAiStatus: ChromeAiAvailability;
   rewrite: { selection: RewriteSelection; anchorRect: DOMRect } | null;
+  /** Dictionary card; `result` is null when the word is not in the dictionary. */
+  lookup: {
+    word: string;
+    result: DictionaryResult | null;
+    translation: string | null;
+    canDownloadTranslator: boolean;
+    saved: boolean;
+    anchorRect: DOMRect;
+  } | null;
 }
 
 interface ContentOverlayAppProps {
@@ -29,6 +40,7 @@ interface ContentOverlayAppProps {
   onIgnore: (issue: GrammarIssue) => void;
   onAddDictionary: (word: string) => void;
   onCloseCard: () => void;
+  onCloseLookup: () => void;
   onCardMouseEnter: () => void;
   onCardMouseLeave: () => void;
 }
@@ -42,6 +54,7 @@ export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
   onIgnore,
   onAddDictionary,
   onCloseCard,
+  onCloseLookup,
   onCardMouseEnter,
   onCardMouseLeave,
 }) => {
@@ -67,6 +80,19 @@ export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
           showVietnamese={state.showVietnamese}
           onReplace={onRewriteReplace}
           onClose={onCloseCard}
+        />
+      )}
+
+      {state.lookup && (
+        <WordCard
+          key={state.lookup.word}
+          word={state.lookup.word}
+          result={state.lookup.result}
+          translation={state.lookup.translation}
+          canDownloadTranslator={state.lookup.canDownloadTranslator}
+          initiallySaved={state.lookup.saved}
+          anchorRect={state.lookup.anchorRect}
+          onClose={onCloseLookup}
         />
       )}
 

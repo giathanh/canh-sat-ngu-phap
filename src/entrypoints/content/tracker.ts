@@ -16,7 +16,7 @@ const SENSITIVE_AUTOCOMPLETE = new Set([
   'one-time-code',
 ]);
 
-const CODE_EDITOR_SELECTOR = [
+export const CODE_EDITOR_SELECTOR = [
   '.monaco-editor',
   '.CodeMirror',
   '.cm-editor',

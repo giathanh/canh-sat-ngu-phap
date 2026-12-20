@@ -2,6 +2,8 @@ import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import type { ChromeAiAvailability } from '../../shared/chrome-ai';
+import { isPhrase } from '../../shared/dictionary';
+import { getSentenceContext } from '../../shared/language';
 import {
   DEFAULT_SETTINGS,
   type CheckTextResponse,
@@ -9,7 +11,9 @@ import {
   type ExtensionSettings,
   type GrammarIssue,
   type IssueSuggestion,
+  type LookupWordResponse,
   type RuntimeMessage,
+  type TranslateSentencesResponse,
 } from '../../shared/types';
 import { HighlightRenderer } from './highlighter';
 import { applyIssueSuggestion } from './replacer';
@@ -21,24 +25,11 @@ import {
 import { extractDocument, type TextSegment } from './text-mapper';
 import { resolveEditableTarget, type EditableElement } from './tracker';
 import { ContentOverlayApp, type OverlayState } from './ui/ContentOverlayApp';
+import { getSelectedWord, type SelectionPoint } from './word-selection';
 import './style.css';
 
 const UI_HOST_TAG = 'canh-sat-ngu-phap-ui';
 const UI_HOST_TAG_UPPER = 'CANH-SAT-NGU-PHAP-UI';
-
-const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
-
-function getSentenceContext(text: string, offset: number, length: number): string {
-  const end = offset + length;
-  for (const { segment, index } of sentenceSegmenter.segment(text)) {
-    const segEnd = index + segment.length;
-    if (offset >= index && offset < segEnd) {
-      if (end <= segEnd) return segment.trim();
-      return text.slice(index, Math.max(segEnd, end)).trim();
-    }
-  }
-  return text.slice(Math.max(0, offset - 40), Math.min(text.length, end + 40)).trim();
-}
 
 function getIgnoreKey(issue: GrammarIssue): string {
   return issue.contextHash ?? `${issue.offset}:${issue.problemText}:${issue.lintKind}`;
@@ -61,6 +52,11 @@ export default defineContentScript({
     let activeIssue: GrammarIssue | null = null;
     let anchorRect: DOMRect | null = null;
     let rewrite: OverlayState['rewrite'] = null;
+    let lookup: OverlayState['lookup'] = null;
+    /** Where the looked-up text is now; null when it can no longer be seen. */
+    let getLookupAnchor: (() => DOMRect | null) | null = null;
+    let lookupSeq = 0;
+    let selectionChanged = false;
     let isLoading = false;
     let isSkipped = false;
     let isCardPinned = false;
@@ -139,6 +135,7 @@ export default defineContentScript({
         showVietnamese: settings.vietnameseExplanation,
         chromeAiStatus,
         rewrite: enabled ? rewrite : null,
+        lookup: enabled ? lookup : null,
       };
 
       reactRoot.render(
@@ -151,6 +148,7 @@ export default defineContentScript({
           onIgnore: handleIgnoreIssue,
           onAddDictionary: handleAddDictionary,
           onCloseCard: closeCard,
+          onCloseLookup: closeLookup,
           onCardMouseEnter: () => {
             isMouseInCard = true;
             if (hoverCloseTimer !== null) {
@@ -168,7 +166,79 @@ export default defineContentScript({
       );
     };
 
+    const clearLookup = () => {
+      lookupSeq++;
+      lookup = null;
+      getLookupAnchor = null;
+    };
+
+    const closeLookup = () => {
+      const wasOpen = lookup !== null;
+      clearLookup();
+      if (wasOpen) renderUi();
+    };
+
+    const translatePhrase = async (
+      phrase: string,
+    ): Promise<{ translation: string | null; canDownloadTranslator: boolean }> => {
+      try {
+        const res = (await chrome.runtime.sendMessage({
+          type: 'TRANSLATE_SENTENCES',
+          sentences: [phrase],
+        } satisfies RuntimeMessage)) as TranslateSentencesResponse | undefined;
+        return {
+          translation: res?.translations?.[0] ?? null,
+          canDownloadTranslator: Boolean(res?.canDownloadTranslator),
+        };
+      } catch {
+        return { translation: null, canDownloadTranslator: false };
+      }
+    };
+
+    const openLookup = async (point: SelectionPoint) => {
+      // A grammar card for the same word takes priority
+      if (!settings.lookupOnSelect || !isEnabledForSite() || activeIssue || rewrite) return;
+      const selected = getSelectedWord(point);
+      if (!selected) return;
+
+      const seq = ++lookupSeq;
+      let res: LookupWordResponse | undefined;
+      try {
+        res = (await chrome.runtime.sendMessage({
+          type: 'LOOKUP_WORD',
+          word: selected.word,
+        } satisfies RuntimeMessage)) as LookupWordResponse | undefined;
+      } catch {
+        // Service worker unreachable, e.g. right after an extension update
+      }
+      if (seq !== lookupSeq || activeIssue || rewrite || !res?.ok) return;
+      // Stay quiet about unknown words in Vietnamese text and in fields, where
+      // the grammar checker already points out misspellings
+      if (!res.result && (selected.inVietnameseText || selected.isEditable)) return;
+
+      let translation: string | null = null;
+      let canDownloadTranslator = false;
+      if (!res.result && isPhrase(selected.word)) {
+        ({ translation, canDownloadTranslator } = await translatePhrase(selected.word));
+        if (seq !== lookupSeq || activeIssue || rewrite) return;
+        // Longer selections are more likely meant for copying
+        if (!translation && selected.word.split(' ').length > 3) return;
+      }
+
+      getLookupAnchor = selected.getAnchorRect;
+      lookup = {
+        word: selected.word,
+        result: res.result ?? null,
+        translation,
+        canDownloadTranslator,
+        saved: Boolean(res.saved),
+        anchorRect: selected.anchorRect,
+      };
+      renderUi();
+    };
+
     const closeCard = () => {
+      clearLookup();
       rewrite = null;
       activeIssue = null;
       anchorRect = null;
@@ -198,6 +268,7 @@ export default defineContentScript({
         rect ?? highlighter.getAnchorRectForIssue(issue.id);
       if (!resolvedRect) return;
 
+      clearLookup();
       rewrite = null;
       activeIssue = issue;
       anchorRect = resolvedRect;
@@ -435,11 +506,20 @@ export default defineContentScript({
     };
 
     const scheduleLayoutSync = () => {
-      if (!activeEl) return;
+      if (!activeEl && !lookup) return;
       if (rafLayoutId !== null) return;
       rafLayoutId = window.requestAnimationFrame(() => {
         rafLayoutId = null;
-        if (!activeEl || !activeEl.isConnected) {
+        if (lookup) {
+          const rect = getLookupAnchor?.();
+          if (rect) lookup = { ...lookup, anchorRect: rect };
+          else clearLookup();
+        }
+        if (!activeEl) {
+          renderUi();
+          return;
+        }
+        if (!activeEl.isConnected) {
           clearActiveField();
           return;
         }
@@ -514,9 +594,10 @@ export default defineContentScript({
           highlighter.clear();
           currentIssues = [];
           closeCard();
-        } else if (activeEl) {
-          runLintCheck(activeEl, true);
+          return;
         }
+        if (!settings.lookupOnSelect) closeLookup();
+        if (activeEl) runLintCheck(activeEl, true);
       }
     };
     chrome.runtime.onMessage.addListener(onRuntimeMessage);
@@ -576,7 +657,7 @@ export default defineContentScript({
         currentIssues = [];
         highlighter.clear();
         closeCard();
-      } else if (rewrite) {
+      } else if (rewrite || lookup) {
         closeCard();
       }
       scheduleLintCheck(target, 320);
@@ -602,7 +683,7 @@ export default defineContentScript({
       document,
       'mousemove',
       (e) => {
-        if (!activeEl || currentIssues.length === 0 || isMouseInCard || isCardPinned || rewrite) {
+        if (!activeEl || currentIssues.length === 0 || isMouseInCard || isCardPinned || rewrite || lookup) {
           return;
         }
         const now = performance.now();
@@ -658,11 +739,46 @@ export default defineContentScript({
       { capture: true },
     );
 
+    // Dictionary card for a word selected anywhere on the page
+    const isInsideOurUi = (e: Event) =>
+      e.composedPath().some((n) => n instanceof HTMLElement && n.tagName === UI_HOST_TAG_UPPER);
+
+    ctx.addEventListener(document, 'selectionchange', () => {
+      selectionChanged = true;
+    });
+
+    ctx.addEventListener(
+      document,
+      'mousedown',
+      (e) => {
+        if (isInsideOurUi(e)) return;
+        selectionChanged = false;
+        closeLookup();
+      },
+      { capture: true },
+    );
+
+    ctx.addEventListener(
+      document,
+      'mouseup',
+      (e) => {
+        if (!(e instanceof MouseEvent) || e.button !== 0 || isInsideOurUi(e)) return;
+        // The event path is gone once dispatch ends, so keep the innermost target
+        const target = e.composedPath()[0] ?? null;
+        const point = { target, clientX: e.clientX, clientY: e.clientY };
+        // Wait for the click to settle: clicking inside a selection clears it after mouseup
+        ctx.setTimeout(() => {
+          if (selectionChanged) void openLookup(point);
+        }, 10);
+      },
+      { capture: true },
+    );
+
     ctx.addEventListener(
       document,
       'keydown',
       (e) => {
-        if (e instanceof KeyboardEvent && e.key === 'Escape' && (activeIssue || rewrite)) {
+        if (e instanceof KeyboardEvent && e.key === 'Escape' && (activeIssue || rewrite || lookup)) {
           closeCard();
         }
       },

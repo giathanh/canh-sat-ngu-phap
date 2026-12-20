@@ -14,6 +14,7 @@ import {
   type RuntimeMessage,
 } from '../../shared/types';
 import { ModelDownload } from './ModelDownload';
+import { SavedWords } from './SavedWords';
 
 const DIALECT_LABELS: { value: DialectKey; label: string }[] = [
   { value: 'american', label: 'English (US)' },
@@ -204,6 +205,8 @@ export default function App() {
         </div>
       )}
 
+      <SavedWords />
+
       <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <label
@@ -241,6 +244,18 @@ export default function App() {
             className="h-4 w-4 accent-emerald-600 rounded"
           />
         </label>
+
+        <label className="flex items-center justify-between cursor-pointer">
+          <span className="text-xs font-medium text-slate-700">
+            Tra từ khi bôi đen
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.lookupOnSelect}
+            onChange={(e) => updateSettings({ lookupOnSelect: e.target.checked })}
+            className="h-4 w-4 accent-emerald-600 rounded"
+          />
+        </label>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1.5">
@@ -272,11 +287,11 @@ export default function App() {
           download={downloadChromeAiModel}
         />
 
-        {aiStatus && aiStatus !== 'unavailable' && (
+        {translatorStatus && translatorStatus !== 'unavailable' && (
           <ModelDownload
-            label="Dịch giải thích Anh → Việt"
+            label="Gói dịch Anh → Việt"
             modelName="gói tiếng Việt"
-            description="Cần tải gói dịch một lần để AI giải thích bằng tiếng Việt. Nếu chưa tải, lời giải thích sẽ hiện bằng tiếng Anh."
+            description="Tải một lần để dịch cụm từ và câu ví dụ chưa có trong từ điển, và để AI giải thích bằng tiếng Việt."
             unavailableLabel="Không hỗ trợ"
             status={translatorStatus}
             onStatusChange={setTranslatorStatus}

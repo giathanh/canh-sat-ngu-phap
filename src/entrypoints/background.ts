@@ -1,5 +1,12 @@
 import { LruCache } from '../shared/cache';
-import { getChromeAiAvailability, type AiExplanation } from '../shared/chrome-ai';
+import {
+  getChromeAiAvailability,
+  getTranslatorAvailability,
+  hasTranslatorApi,
+  type AiExplanation,
+  type TranslationBatch,
+} from '../shared/chrome-ai';
+import { lookupWord, type DictionaryShard } from '../shared/dictionary';
 import {
   findCheckableSentences,
   keepEnglishIssues,
@@ -11,13 +18,27 @@ import {
   type EngineStatus,
   type ExtensionSettings,
   type GrammarIssue,
+  type LookupWordResponse,
   type RuntimeMessage,
+  type TranslateSentencesResponse,
 } from '../shared/types';
+import {
+  addSavedWord,
+  isWordSaved,
+  parseSavedWords,
+  removeSavedWord,
+  toSavedWord,
+  VOCABULARY_KEY,
+  type SavedWord,
+} from '../shared/vocabulary';
 
 const SETTINGS_KEY = 'gc_settings';
 const OFFSCREEN_PATH = '/offscreen.html';
 const lintCache = new LruCache<string, GrammarIssue[]>(400);
 const aiExplainCache = new LruCache<string, AiExplanation>(100);
+const translationCache = new LruCache<string, string>(300);
+// Up to ~2 MB of JSON each, so only a few letters stay in memory
+const dictionaryShards = new LruCache<string, Promise<DictionaryShard>>(4);
 
 let creatingOffscreen: Promise<void> | null = null;
 let settingsQueue: Promise<unknown> = Promise.resolve();
@@ -74,6 +95,73 @@ async function saveSettings(
   return next;
 }
 
+function loadDictionaryShard(letter: string): Promise<DictionaryShard> {
+  const cached = dictionaryShards.get(letter);
+  if (cached) return cached;
+  const shard = fetch(chrome.runtime.getURL(`/dict/${letter}.json`)).then((res) => {
+    if (!res.ok) throw new Error(`Dictionary ${letter}: HTTP ${res.status}`);
+    return res.json() as Promise<DictionaryShard>;
+  });
+  dictionaryShards.set(letter, shard);
+  shard.catch(() => dictionaryShards.delete(letter));
+  return shard;
+}
+
+let vocabularyQueue: Promise<unknown> = Promise.resolve();
+
+async function getSavedWords(): Promise<SavedWord[]> {
+  const stored = await chrome.storage.local.get(VOCABULARY_KEY);
+  return parseSavedWords(stored[VOCABULARY_KEY]);
+}
+
+/** Queued so that saving from two tabs at once cannot lose a word. */
+function mutateSavedWords(
+  updater: (current: SavedWord[]) => SavedWord[],
+): Promise<SavedWord[]> {
+  const run = vocabularyQueue.then(async () => {
+    const next = updater(await getSavedWords());
+    await chrome.storage.local.set({ [VOCABULARY_KEY]: next });
+    return next;
+  });
+  vocabularyQueue = run.catch(() => {});
+  return run;
+}
+
+/** Saved words keep a copy of their first meaning; the dictionary may have changed with an update. */
+async function refreshSavedWords(): Promise<void> {
+  const refreshed = new Map<string, SavedWord>();
+  // Alphabetical, so each dictionary file is loaded once
+  const words = (await getSavedWords()).map((item) => item.word).sort();
+  for (const word of words) {
+    const result = await lookupWord(word, loadDictionaryShard);
+    if (result?.entry.word === word) refreshed.set(word, toSavedWord(result.entry, 0));
+  }
+  if (refreshed.size === 0) return;
+  await mutateSavedWords((current) =>
+    current.map((item) => ({ ...item, ...refreshed.get(item.word), savedAt: item.savedAt })),
+  );
+}
+
+async function handleLookupWord(word: string): Promise<LookupWordResponse> {
+  const [result, savedWords] = await Promise.all([
+    lookupWord(word, loadDictionaryShard),
+    getSavedWords(),
+  ]);
+  return {
+    ok: true,
+    result,
+    saved: result !== null && isWordSaved(savedWords, result.entry.word),
+  };
+}
+
+async function handleSaveWord(word: string): Promise<SavedWord[]> {
+  const result = await lookupWord(word, loadDictionaryShard);
+  if (!result) throw new Error(`Unknown word: ${word}`);
+  return mutateSavedWords((current) =>
+    addSavedWord(current, toSavedWord(result.entry, Date.now())),
+  );
+}
+
 async function ensureOffscreenDocument(): Promise<void> {
   const offscreenUrl = chrome.runtime.getURL(OFFSCREEN_PATH);
 
@@ -128,6 +216,42 @@ async function sendToOffscreen<T>(message: RuntimeMessage): Promise<T> {
     await ensureOffscreenDocument();
     return (await chrome.runtime.sendMessage(message)) as T;
   }
+}
+
+async function handleTranslate(
+  sentences: string[],
+  client: string,
+): Promise<TranslateSentencesResponse> {
+  const found = new Map<string, string>();
+  for (const sentence of sentences) {
+    const cached = translationCache.get(sentence);
+    if (cached !== undefined) found.set(sentence, cached);
+  }
+  const missing = sentences.filter((sentence) => !found.has(sentence));
+
+  // Reading pages without the pack must not start the offscreen document for nothing
+  let status = hasTranslatorApi() ? await getTranslatorAvailability() : null;
+  if (missing.length > 0 && (status === 'available' || status === null)) {
+    const batch = await sendToOffscreen<({ ok: boolean } & Partial<TranslationBatch>) | undefined>({
+      type: 'OFFSCREEN_TRANSLATE',
+      sentences: missing,
+      client,
+    });
+    if (!batch?.ok) return { ok: false };
+    batch.translations?.forEach((vi, i) => {
+      const en = missing[i];
+      if (!vi || en === undefined) return;
+      translationCache.set(en, vi);
+      found.set(en, vi);
+    });
+    status = batch.status ?? status;
+  }
+
+  return {
+    ok: true,
+    translations: sentences.map((sentence) => found.get(sentence) ?? null),
+    canDownloadTranslator: status === 'downloadable',
+  };
 }
 
 function maskNonCheckableText(text: string, checkable: TextRange[]): string {
@@ -240,6 +364,10 @@ async function getEngineStatus(): Promise<EngineStatus> {
 }
 
 export default defineBackground(() => {
+  chrome.runtime.onInstalled.addListener(() => {
+    refreshSavedWords().catch(() => {});
+  });
+
   chrome.runtime.onMessage.addListener(
     (message: RuntimeMessage, sender, sendResponse) => {
       // Messages meant for the offscreen document must not be handled here
@@ -247,7 +375,8 @@ export default defineBackground(() => {
         message.type === 'OFFSCREEN_LINT' ||
         message.type === 'OFFSCREEN_PING' ||
         message.type === 'OFFSCREEN_AI_EXPLAIN' ||
-        message.type === 'OFFSCREEN_AI_REWRITE'
+        message.type === 'OFFSCREEN_AI_REWRITE' ||
+        message.type === 'OFFSCREEN_TRANSLATE'
       ) {
         return false;
       }
@@ -289,6 +418,37 @@ export default defineBackground(() => {
         } satisfies RuntimeMessage)
           .then(sendResponse)
           .catch(() => sendResponse({ ok: false, rewrite: null }));
+        return true;
+      }
+
+      if (message.type === 'LOOKUP_WORD') {
+        handleLookupWord(message.word)
+          .then(sendResponse)
+          .catch(() => sendResponse({ ok: false } satisfies LookupWordResponse));
+        return true;
+      }
+
+      if (message.type === 'TRANSLATE_SENTENCES') {
+        handleTranslate(message.sentences, sender.documentId ?? sender.url ?? '')
+          .then(sendResponse)
+          .catch(() => sendResponse({ ok: false } satisfies TranslateSentencesResponse));
+        return true;
+      }
+
+      if (
+        message.type === 'GET_SAVED_WORDS' ||
+        message.type === 'SAVE_WORD' ||
+        message.type === 'REMOVE_SAVED_WORD'
+      ) {
+        const words =
+          message.type === 'GET_SAVED_WORDS'
+            ? getSavedWords()
+            : message.type === 'SAVE_WORD'
+              ? handleSaveWord(message.word)
+              : mutateSavedWords((current) => removeSavedWord(current, message.word));
+        words
+          .then((saved) => sendResponse({ ok: true, words: saved }))
+          .catch(() => sendResponse({ ok: false }));
         return true;
       }
 

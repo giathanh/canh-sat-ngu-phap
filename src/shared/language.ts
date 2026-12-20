@@ -33,6 +33,11 @@ function foldDiacritics(word: string): string {
     .replace(/’/g, "'");
 }
 
+/** True for words spelled like a Vietnamese syllable, with or without diacritics ("con", "hai"). */
+export function looksLikeVietnameseSyllable(word: string): boolean {
+  return SYLLABLE.test(foldDiacritics(word));
+}
+
 function isAccentedVietnamese(word: string): boolean {
   const folded = foldDiacritics(word);
   return folded !== word.toLowerCase().replace(/’/g, "'") && SYLLABLE.test(folded);
@@ -74,6 +79,19 @@ export function isVietnameseSentence(sentence: string): boolean {
 export interface TextRange {
   start: number;
   end: number;
+}
+
+/** The sentence around a span of text. */
+export function getSentenceContext(text: string, offset: number, length: number): string {
+  const end = offset + length;
+  for (const { segment, index } of sentenceSegmenter.segment(text)) {
+    const segEnd = index + segment.length;
+    if (offset >= index && offset < segEnd) {
+      if (end <= segEnd) return segment.trim();
+      return text.slice(index, Math.max(segEnd, end)).trim();
+    }
+  }
+  return text.slice(Math.max(0, offset - 40), Math.min(text.length, end + 40)).trim();
 }
 
 /** Sentences worth sending to the English checker. */
