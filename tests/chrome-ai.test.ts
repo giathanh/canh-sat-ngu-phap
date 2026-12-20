@@ -4,6 +4,7 @@ import {
   explainGrammarWithChromeAi,
   getChromeAiAvailability,
   rewriteWithChromeAi,
+  translateAllToVietnamese,
   translateToVietnamese,
 } from '../src/shared/chrome-ai';
 
@@ -132,6 +133,20 @@ describe('chrome-ai', () => {
     it('rejects a translation that lost a placeholder', async () => {
       stubTranslator(() => 'Dùng "Q1".');
       expect(await translateToVietnamese('Use "a", not "an".')).toBeNull();
+    });
+
+    it('uses one translator for a whole batch and skips the failures', async () => {
+      const create = stubTranslator((text) => {
+        if (text === 'bad') throw new Error('failed');
+        return `vi:${text}`;
+      });
+      expect(await translateAllToVietnamese(['one', 'bad', 'two'])).toEqual({
+        status: 'available',
+        translations: ['vi:one', null, 'vi:two'],
+      });
+      expect(create).toHaveBeenCalledOnce();
+      const session = await create.mock.results[0]?.value;
+      expect(session.destroy).toHaveBeenCalledOnce();
     });
 
     it('does not create a translator before the pack is downloaded', async () => {

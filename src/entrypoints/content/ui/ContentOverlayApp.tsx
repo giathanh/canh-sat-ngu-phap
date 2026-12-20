@@ -25,6 +25,7 @@ export interface OverlayState {
     word: string;
     result: DictionaryResult | null;
     translation: string | null;
+    canDownloadTranslator: boolean;
     saved: boolean;
     anchorRect: DOMRect;
   } | null;
@@ -88,6 +89,7 @@ export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
           word={state.lookup.word}
           result={state.lookup.result}
           translation={state.lookup.translation}
+          canDownloadTranslator={state.lookup.canDownloadTranslator}
           initiallySaved={state.lookup.saved}
           anchorRect={state.lookup.anchorRect}
           onClose={onCloseLookup}

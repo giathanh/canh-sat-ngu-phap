@@ -10,6 +10,8 @@ interface WordCardProps {
   result: DictionaryResult | null;
   /** On-device machine translation of a phrase the dictionary does not have. */
   translation: string | null;
+  /** The popup offers the translation pack that could translate this phrase. */
+  canDownloadTranslator: boolean;
   initiallySaved: boolean;
   anchorRect: DOMRect;
   onClose: () => void;
@@ -19,6 +21,7 @@ export const WordCard: React.FC<WordCardProps> = ({
   word,
   result,
   translation,
+  canDownloadTranslator,
   initiallySaved,
   anchorRect,
   onClose,
@@ -105,7 +108,7 @@ export const WordCard: React.FC<WordCardProps> = ({
             <p className="gc-explanation-vi">
               Từ điển chưa có {kind} “<span lang="en">{word}</span>”.
             </p>
-            {isPhrase(word) && 'Translator' in globalThis && (
+            {canDownloadTranslator && (
               <p className="gc-word-note">
                 Tải gói dịch Anh → Việt trong popup của extension để dịch được các cụm từ này.
               </p>

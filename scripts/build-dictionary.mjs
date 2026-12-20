@@ -226,7 +226,7 @@ for await (const line of readLines('ipa_us.txt')) {
   const [word, ipa] = line.split('\t');
   if (word && ipa) usIpa.set(word, cleanUsIpa(ipa));
 }
-// The CMU data lists the stressed forms of "the" and "a"
+// The CMU data lists the stressed forms of "the" and "a", and reads "us" as the country
 for (const [word, ipa] of Object.entries(supplement.ipa)) usIpa.set(word, ipa);
 
 /** Words that only point at another word: "went" -> "go". */
@@ -439,7 +439,8 @@ function orderMeanings(word, entry) {
 }
 
 function usIpaOf(term) {
-  const parts = term.toLowerCase().split(' ').map((word) => usIpa.get(word));
+  // As written first: "US" in "US Virgin Islands" is not the pronoun
+  const parts = term.split(' ').map((word) => usIpa.get(word) ?? usIpa.get(word.toLowerCase()));
   return parts.every(Boolean) ? parts.join(' ') : undefined;
 }
 

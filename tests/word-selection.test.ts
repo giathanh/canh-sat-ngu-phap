@@ -69,7 +69,7 @@ describe('getSelectedWord', () => {
     window.getSelection()?.setBaseAndExtent(bold, 0, rest, 'itious'.length);
     const result = getSelectedWord({ target: rest.parentElement, clientX: 0, clientY: 0 });
     expect(result?.word).toBe('ambitious');
-    expect(result?.range).not.toBeNull();
+    expect(result?.getAnchorRect()).toMatchObject({ x: 10, y: 20 });
   });
 
   it('ignores code blocks', () => {
@@ -86,9 +86,48 @@ describe('getSelectedWord', () => {
     textarea.setSelectionRange(3, 12);
     const result = getSelectedWord({ target: textarea, clientX: 5, clientY: 50 });
     expect(result?.word).toBe('ambitious');
-    expect(result?.range).toBeNull();
+    expect(result?.anchorRect).toMatchObject({ x: 5, y: 40 });
     const password = document.querySelector('input')!;
     password.setSelectionRange(0, 9);
     expect(getSelectedWord({ target: password, clientX: 5, clientY: 50 })).toBeNull();
+  });
+
+  describe('anchor inside a textarea', () => {
+    const select = () => {
+      document.body.innerHTML = '<textarea>an ambitious plan</textarea>';
+      const textarea = document.querySelector('textarea')!;
+      let box = new DOMRect(100, 200, 300, 80);
+      textarea.getBoundingClientRect = () => box;
+      textarea.setSelectionRange(3, 12);
+      const selected = getSelectedWord({ target: textarea, clientX: 150, clientY: 240 })!;
+      return { textarea, selected, moveTo: (next: DOMRect) => (box = next) };
+    };
+
+    it('stays put when the field grows', () => {
+      const { selected, moveTo } = select();
+      moveTo(new DOMRect(100, 200, 300, 160));
+      expect(selected.getAnchorRect()).toMatchObject({ x: 150, y: 230 });
+    });
+
+    it('follows the page and the text scrolled in the field', () => {
+      const { textarea, selected, moveTo } = select();
+      moveTo(new DOMRect(100, 150, 300, 80));
+      expect(selected.getAnchorRect()).toMatchObject({ x: 150, y: 180 });
+      textarea.scrollTop = 15;
+      expect(selected.getAnchorRect()).toMatchObject({ x: 150, y: 165 });
+    });
+
+    it('is gone once the text is out of view or the field is removed', () => {
+      const { textarea, selected, moveTo } = select();
+      textarea.scrollTop = 60;
+      expect(selected.getAnchorRect()).toBeNull();
+      textarea.scrollTop = 0;
+      moveTo(new DOMRect(100, -100, 300, 80));
+      expect(selected.getAnchorRect()).toBeNull();
+      moveTo(new DOMRect(100, 200, 300, 80));
+      expect(selected.getAnchorRect()).not.toBeNull();
+      textarea.remove();
+      expect(selected.getAnchorRect()).toBeNull();
+    });
   });
 });

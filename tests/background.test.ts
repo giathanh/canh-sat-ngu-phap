@@ -1,0 +1,194 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  LookupWordResponse,
+  RuntimeMessage,
+  SavedWordsResponse,
+  TranslateSentencesResponse,
+} from '../src/shared/types';
+import { VOCABULARY_KEY, type SavedWord } from '../src/shared/vocabulary';
+
+const noun = (sense: string) => ({ m: [['Danh từ', [sense]]] });
+const DICTIONARY: Record<string, unknown> = {
+  k: { 'kick off': noun('Bắt đầu') },
+  m: { Monday: noun('Thứ hai') },
+  p: { plan: noun('Kế hoạch') },
+};
+
+type Reply = (res: unknown) => void;
+let onMessage: (message: RuntimeMessage, sender: unknown, reply: Reply) => boolean;
+let onInstalled: () => void;
+let storage: Record<string, unknown>;
+let hasOffscreen: boolean;
+const createDocument = vi.fn(async () => {
+  hasOffscreen = true;
+});
+/** Stands in for the offscreen document. */
+const offscreen = vi.fn();
+
+beforeEach(async () => {
+  vi.unstubAllGlobals();
+  storage = {};
+  hasOffscreen = false;
+  createDocument.mockClear();
+  offscreen.mockReset();
+  vi.stubGlobal('defineBackground', (main: () => void) => main);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => DICTIONARY[/(\w)\.json$/.exec(url)?.[1] ?? ''] ?? {},
+    })),
+  );
+  vi.stubGlobal('chrome', {
+    runtime: {
+      ContextType: { OFFSCREEN_DOCUMENT: 'OFFSCREEN_DOCUMENT' },
+      getURL: (path: string) => `chrome-extension://id${path}`,
+      getContexts: async () => (hasOffscreen ? [{}] : []),
+      sendMessage: async (message: RuntimeMessage) => offscreen(message),
+      onInstalled: { addListener: (fn: typeof onInstalled) => (onInstalled = fn) },
+      onMessage: { addListener: (fn: typeof onMessage) => (onMessage = fn) },
+    },
+    offscreen: { Reason: { DOM_PARSER: 'DOM_PARSER' }, createDocument },
+    storage: {
+      local: {
+        get: async (key: string) => structuredClone(key in storage ? { [key]: storage[key] } : {}),
+        set: async (items: Record<string, unknown>) =>
+          void Object.assign(storage, structuredClone(items)),
+      },
+    },
+  });
+  // Every test starts with a fresh service worker
+  vi.resetModules();
+  const { default: main } = await import('../src/entrypoints/background');
+  (main as unknown as () => void)();
+});
+
+const send = <T>(message: RuntimeMessage, sender: object = { documentId: 'page' }) =>
+  new Promise<T>((resolve) => {
+    onMessage(message, sender, resolve as Reply);
+  });
+const translate = (...sentences: string[]) =>
+  send<TranslateSentencesResponse>({ type: 'TRANSLATE_SENTENCES', sentences });
+const savedWords = () => storage[VOCABULARY_KEY] as SavedWord[];
+
+describe('TRANSLATE_SENTENCES', () => {
+  const answer = (status = 'available') =>
+    offscreen.mockImplementation((message: { sentences: string[] }) => ({
+      ok: true,
+      status,
+      translations: message.sentences.map((s) => (status === 'available' ? `vi:${s}` : null)),
+    }));
+
+  it('translates a phrase the dictionary does not have', async () => {
+    answer();
+    const word = 'quarterly report';
+    expect(await send<LookupWordResponse>({ type: 'LOOKUP_WORD', word })).toEqual({
+      ok: true,
+      result: null,
+      saved: false,
+    });
+    expect(createDocument).not.toHaveBeenCalled();
+
+    expect(await translate(word)).toEqual({
+      ok: true,
+      translations: ['vi:quarterly report'],
+      canDownloadTranslator: false,
+    });
+    expect(offscreen).toHaveBeenCalledWith({
+      type: 'OFFSCREEN_TRANSLATE',
+      sentences: [word],
+      client: 'page',
+    });
+  });
+
+  it('only sends sentences it has not translated yet', async () => {
+    answer();
+    await translate('one', 'two');
+    expect((await translate('two', 'three', 'one')).translations).toEqual([
+      'vi:two',
+      'vi:three',
+      'vi:one',
+    ]);
+    expect(offscreen.mock.lastCall?.[0]).toMatchObject({ sentences: ['three'] });
+    await translate('one');
+    expect(offscreen).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again for sentences that failed', async () => {
+    offscreen.mockReturnValue({ ok: true, status: 'available', translations: ['vi:one', null] });
+    expect((await translate('one', 'two')).translations).toEqual(['vi:one', null]);
+    answer();
+    expect((await translate('one', 'two')).translations).toEqual(['vi:one', 'vi:two']);
+  });
+
+  it.each([
+    ['downloadable', true],
+    ['downloading', false],
+    ['unavailable', false],
+  ])('leaves the offscreen document closed when the pack is %s', async (status, canDownload) => {
+    vi.stubGlobal('Translator', { availability: async () => status });
+    expect(await translate('one')).toEqual({
+      ok: true,
+      translations: [null],
+      canDownloadTranslator: canDownload,
+    });
+    expect(createDocument).not.toHaveBeenCalled();
+  });
+
+  it('translates when the service worker sees the pack', async () => {
+    vi.stubGlobal('Translator', { availability: async () => 'available' });
+    answer();
+    expect((await translate('one')).translations).toEqual(['vi:one']);
+  });
+
+  it('asks the offscreen document when the service worker has no Translator', async () => {
+    answer('downloadable');
+    expect(await translate('one')).toMatchObject({ ok: true, canDownloadTranslator: true });
+    expect(offscreen).toHaveBeenCalledOnce();
+  });
+
+  it('does not suggest a download when a ready translator fails', async () => {
+    offscreen.mockReturnValue({ ok: true, status: 'available', translations: [null] });
+    expect((await translate('one')).canDownloadTranslator).toBe(false);
+  });
+});
+
+describe('saved words', () => {
+  const save = (word: string) => send<SavedWordsResponse>({ type: 'SAVE_WORD', word });
+
+  it('saves the base word, reports it on lookup and removes it', async () => {
+    const res = await save('Mondays');
+    expect(res.words).toMatchObject([{ word: 'Monday', pos: 'Danh từ', meaning: 'Thứ hai' }]);
+    const lookup = await send<LookupWordResponse>({ type: 'LOOKUP_WORD', word: 'monday' });
+    expect(lookup.saved).toBe(true);
+    await send({ type: 'REMOVE_SAVED_WORD', word: 'Monday' });
+    expect(savedWords()).toEqual([]);
+  });
+
+  it('keeps every word when several tabs save at once', async () => {
+    await Promise.all([save('plan'), save('kicked off'), save('Monday')]);
+    expect(savedWords().map((w) => w.word).sort()).toEqual(['Monday', 'kick off', 'plan']);
+  });
+
+  it('refuses unknown words', async () => {
+    expect(await save('zzz')).toEqual({ ok: false });
+    expect(savedWords()).toBeUndefined();
+  });
+
+  it('refreshes meanings after an update but keeps the date, order and unknown words', async () => {
+    const old = (word: string, savedAt: number): SavedWord => ({
+      word,
+      pos: 'Cũ',
+      meaning: 'Nghĩa cũ',
+      savedAt,
+    });
+    storage[VOCABULARY_KEY] = [old('plan', 3), old('gone', 2), old('Monday', 1)];
+    onInstalled();
+    await vi.waitFor(() => expect(savedWords()[0]?.meaning).toBe('Kế hoạch'));
+    expect(savedWords()).toEqual([
+      { word: 'plan', pos: 'Danh từ', meaning: 'Kế hoạch', savedAt: 3 },
+      old('gone', 2),
+      { word: 'Monday', pos: 'Danh từ', meaning: 'Thứ hai', savedAt: 1 },
+    ]);
+  });
+});

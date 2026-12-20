@@ -119,6 +119,8 @@ export type RuntimeMessage =
   | {
       type: 'OFFSCREEN_TRANSLATE';
       sentences: string[];
+      /** The page asking; its new request replaces the one still running. */
+      client: string;
     }
   | {
       type: 'GET_SAVED_WORDS';
@@ -183,4 +185,6 @@ export interface TranslateSentencesResponse {
   ok: boolean;
   /** Same order as the request; null when a sentence could not be translated. */
   translations?: (string | null)[];
+  /** The popup has a button to download the missing translation pack. */
+  canDownloadTranslator?: boolean;
 }

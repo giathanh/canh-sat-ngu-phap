@@ -1,5 +1,11 @@
 import { LruCache } from '../shared/cache';
-import { getChromeAiAvailability, type AiExplanation } from '../shared/chrome-ai';
+import {
+  getChromeAiAvailability,
+  getTranslatorAvailability,
+  hasTranslatorApi,
+  type AiExplanation,
+  type TranslationBatch,
+} from '../shared/chrome-ai';
 import { lookupWord, type DictionaryShard } from '../shared/dictionary';
 import {
   findCheckableSentences,
@@ -14,6 +20,7 @@ import {
   type GrammarIssue,
   type LookupWordResponse,
   type RuntimeMessage,
+  type TranslateSentencesResponse,
 } from '../shared/types';
 import {
   addSavedWord,
@@ -29,6 +36,7 @@ const SETTINGS_KEY = 'gc_settings';
 const OFFSCREEN_PATH = '/offscreen.html';
 const lintCache = new LruCache<string, GrammarIssue[]>(400);
 const aiExplainCache = new LruCache<string, AiExplanation>(100);
+const translationCache = new LruCache<string, string>(300);
 // Up to ~2 MB of JSON each, so only a few letters stay in memory
 const dictionaryShards = new LruCache<string, Promise<DictionaryShard>>(4);
 
@@ -210,6 +218,42 @@ async function sendToOffscreen<T>(message: RuntimeMessage): Promise<T> {
   }
 }
 
+async function handleTranslate(
+  sentences: string[],
+  client: string,
+): Promise<TranslateSentencesResponse> {
+  const found = new Map<string, string>();
+  for (const sentence of sentences) {
+    const cached = translationCache.get(sentence);
+    if (cached !== undefined) found.set(sentence, cached);
+  }
+  const missing = sentences.filter((sentence) => !found.has(sentence));
+
+  // Reading pages without the pack must not start the offscreen document for nothing
+  let status = hasTranslatorApi() ? await getTranslatorAvailability() : null;
+  if (missing.length > 0 && (status === 'available' || status === null)) {
+    const batch = await sendToOffscreen<({ ok: boolean } & Partial<TranslationBatch>) | undefined>({
+      type: 'OFFSCREEN_TRANSLATE',
+      sentences: missing,
+      client,
+    });
+    if (!batch?.ok) return { ok: false };
+    batch.translations?.forEach((vi, i) => {
+      const en = missing[i];
+      if (!vi || en === undefined) return;
+      translationCache.set(en, vi);
+      found.set(en, vi);
+    });
+    status = batch.status ?? status;
+  }
+
+  return {
+    ok: true,
+    translations: sentences.map((sentence) => found.get(sentence) ?? null),
+    canDownloadTranslator: status === 'downloadable',
+  };
+}
+
 function maskNonCheckableText(text: string, checkable: TextRange[]): string {
   if (checkable.length === 0) return '';
   let result = '';
@@ -385,12 +429,9 @@ export default defineBackground(() => {
       }
 
       if (message.type === 'TRANSLATE_SENTENCES') {
-        sendToOffscreen({
-          type: 'OFFSCREEN_TRANSLATE',
-          sentences: message.sentences,
-        } satisfies RuntimeMessage)
+        handleTranslate(message.sentences, sender.documentId ?? sender.url ?? '')
           .then(sendResponse)
-          .catch(() => sendResponse({ ok: false }));
+          .catch(() => sendResponse({ ok: false } satisfies TranslateSentencesResponse));
         return true;
       }
 

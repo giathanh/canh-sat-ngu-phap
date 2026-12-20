@@ -120,6 +120,30 @@ export function getBaseCandidates(word: string): BaseCandidate[] {
   return candidates;
 }
 
+/** "christmas tree" -> "christmas tree", "Christmas tree", "Christmas Tree". */
+function getCasings(lower: string): string[] {
+  const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
+  const titleCase = lower.replace(/(?<![^ ])[a-z]/g, (letter) => letter.toUpperCase());
+  return [lower, capitalized, titleCase];
+}
+
+/** Dictionary keys to try for a lowercase base of the selected word, most likely first. */
+function getBaseCasings(word: string, base: string): Set<string> {
+  const lower = word.toLowerCase();
+  // Names only take "-s" and "'s": "Mondays", "America's"
+  if (!lower.endsWith('s')) return new Set([base]);
+  let shared = 0;
+  while (shared < base.length && base[shared] === lower[shared]) shared++;
+  const asSelected = word.slice(0, shared) + base.slice(shared);
+  // "China's" is about the country, but "Jobs" is mostly just a sentence that starts with "jobs".
+  // "He's" is a plain pronoun; the dictionary's "He" is God.
+  return new Set(
+    lower.endsWith("'s") && lower !== "he's"
+      ? [asSelected, ...getCasings(base)]
+      : [base, asSelected, ...getCasings(base)],
+  );
+}
+
 /** "kicked off" -> "kick off", "kicking it off" -> "kick off", "well known" -> "well-known". */
 function getPhraseVariants(phrase: string): string[] {
   const variants: string[] = [];
@@ -166,9 +190,7 @@ export async function lookupWord(
   };
 
   const lower = word.toLowerCase();
-  const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
-  const titleCase = lower.replace(/(?<![^ ])[a-z]/g, (letter) => letter.toUpperCase());
-  for (const key of new Set([word, lower, capitalized, titleCase, word.toUpperCase()])) {
+  for (const key of new Set([word, ...getCasings(lower), word.toUpperCase()])) {
     const entry = await find(key);
     if (!entry) continue;
     const isSameWord = entry.word.toLowerCase() === lower;
@@ -176,15 +198,19 @@ export async function lookupWord(
   }
 
   for (const candidate of getBaseCandidates(lower)) {
-    const entry = await find(candidate.word);
-    if (!entry) continue;
-    if (
-      candidate.comparative &&
-      !entry.meanings.some((m) => ADJECTIVE_OR_ADVERB.test(m.pos))
-    ) {
-      continue;
+    for (const key of getBaseCasings(word, candidate.word)) {
+      const entry = await find(key);
+      if (!entry) continue;
+      if (
+        candidate.comparative &&
+        !entry.meanings.some((m) => ADJECTIVE_OR_ADVERB.test(m.pos))
+      ) {
+        continue;
+      }
+      // "Mondays" keeps its capital; "Studies" at the start of a sentence does not need it
+      const isProper = entry.word !== entry.word.toLowerCase();
+      return { entry, inflectedFrom: isProper ? word : lower };
     }
-    return { entry, inflectedFrom: lower };
   }
 
   if (!isPhrase(lower)) return null;
@@ -192,7 +218,7 @@ export async function lookupWord(
     const entry = await find(variant);
     if (entry) return { entry, inflectedFrom: lower };
   }
-  // "the deadline", "to kick off"
-  const withoutLead = lower.replace(/^(?:the|an?|to) /, '');
-  return withoutLead === lower ? null : lookupWord(withoutLead, loadShard);
+  // "the deadline", "to kick off"; the capital stays, "the Polish" are not "polish"
+  const withoutLead = word.replace(/^(?:the|an?|to) /i, '');
+  return withoutLead === word ? null : lookupWord(withoutLead, loadShard);
 }

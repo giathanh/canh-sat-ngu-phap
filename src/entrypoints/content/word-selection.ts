@@ -16,8 +16,8 @@ export interface SelectionPoint {
 export interface SelectedWord {
   word: string;
   anchorRect: DOMRect;
-  /** null inside inputs and textareas. */
-  range: Range | null;
+  /** Where the selected text is now; null once it is gone or scrolled out of view. */
+  getAnchorRect: () => DOMRect | null;
   inVietnameseText: boolean;
   /** Selected inside an input, textarea or rich text editor. */
   isEditable: boolean;
@@ -83,6 +83,43 @@ function getRangeContext(range: Range): { text: string; start: number } {
   return { text: text + overflow, start };
 }
 
+/**
+ * Follows a point in a field, which does not expose where its text is: the point moves with the
+ * field and with the text scrolled inside it.
+ */
+function trackPointInField(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  point: SelectionPoint,
+): () => DOMRect | null {
+  const start = field.getBoundingClientRect();
+  const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);
+  // A drag may end just outside the field
+  const dx = clamp(point.clientX - start.left, start.width) + field.scrollLeft;
+  const dy = clamp(point.clientY - start.top, start.height) + field.scrollTop;
+  return () => {
+    if (!field.isConnected) return null;
+    const box = field.getBoundingClientRect();
+    const left = box.left + dx - field.scrollLeft;
+    // About one line of text around the point
+    const top = box.top + dy - field.scrollTop - 10;
+    const bottom = top + 20;
+    const isVisible =
+      left > box.left - 1 &&
+      left < box.right + 1 &&
+      bottom > Math.max(box.top, 0) &&
+      top < Math.min(box.bottom, window.innerHeight);
+    return isVisible ? new DOMRect(left, top, 1, 20) : null;
+  };
+}
+
+function trackRange(range: Range): () => DOMRect | null {
+  return () => {
+    const rect = range.getBoundingClientRect();
+    const isVisible = rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+    return isVisible ? rect : null;
+  };
+}
+
 /** The English word or phrase the user just selected, or null when there is nothing to look up. */
 export function getSelectedWord(point: SelectionPoint): SelectedWord | null {
   const { target } = point;
@@ -95,9 +132,9 @@ export function getSelectedWord(point: SelectionPoint): SelectedWord | null {
     if (selectionStart === null || selectionEnd === null) return null;
     const picked = pickWord(value, selectionStart, selectionEnd);
     if (!picked) return null;
-    // Inputs do not expose where their text is, so anchor to the pointer
     const anchorRect = new DOMRect(point.clientX, point.clientY - 10, 1, 20);
-    return { ...picked, anchorRect, range: null, isEditable: true };
+    const getAnchorRect = trackPointInField(target, point);
+    return { ...picked, anchorRect, getAnchorRect, isEditable: true };
   }
 
   const selection = getSelectionIn(target);
@@ -117,5 +154,5 @@ export function getSelectedWord(point: SelectionPoint): SelectedWord | null {
   const anchorRect = range.getBoundingClientRect();
   if (anchorRect.width === 0) return null;
   const isEditable = resolveEditableTarget(container) !== null;
-  return { ...picked, anchorRect, range, isEditable };
+  return { ...picked, anchorRect, getAnchorRect: trackRange(range), isEditable };
 }

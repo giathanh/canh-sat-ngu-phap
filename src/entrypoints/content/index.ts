@@ -53,8 +53,8 @@ export default defineContentScript({
     let anchorRect: DOMRect | null = null;
     let rewrite: OverlayState['rewrite'] = null;
     let lookup: OverlayState['lookup'] = null;
-    /** Selected text the dictionary card follows; null inside inputs, which expose no range. */
-    let lookupRange: Range | null = null;
+    /** Where the looked-up text is now; null when it can no longer be seen. */
+    let getLookupAnchor: (() => DOMRect | null) | null = null;
     let lookupSeq = 0;
     let selectionChanged = false;
     let isLoading = false;
@@ -169,7 +169,7 @@ export default defineContentScript({
     const clearLookup = () => {
       lookupSeq++;
       lookup = null;
-      lookupRange = null;
+      getLookupAnchor = null;
     };
 
     const closeLookup = () => {
@@ -178,16 +178,20 @@ export default defineContentScript({
       if (wasOpen) renderUi();
     };
 
-    /** null when Chrome's on-device translation pack is not ready. */
-    const translatePhrase = async (phrase: string): Promise<string | null> => {
+    const translatePhrase = async (
+      phrase: string,
+    ): Promise<{ translation: string | null; canDownloadTranslator: boolean }> => {
       try {
         const res = (await chrome.runtime.sendMessage({
           type: 'TRANSLATE_SENTENCES',
           sentences: [phrase],
         } satisfies RuntimeMessage)) as TranslateSentencesResponse | undefined;
-        return res?.translations?.[0] ?? null;
+        return {
+          translation: res?.translations?.[0] ?? null,
+          canDownloadTranslator: Boolean(res?.canDownloadTranslator),
+        };
       } catch {
-        return null;
+        return { translation: null, canDownloadTranslator: false };
       }
     };
 
@@ -213,18 +217,20 @@ export default defineContentScript({
       if (!res.result && (selected.inVietnameseText || selected.isEditable)) return;
 
       let translation: string | null = null;
+      let canDownloadTranslator = false;
       if (!res.result && isPhrase(selected.word)) {
-        translation = await translatePhrase(selected.word);
+        ({ translation, canDownloadTranslator } = await translatePhrase(selected.word));
         if (seq !== lookupSeq || activeIssue || rewrite) return;
         // Longer selections are more likely meant for copying
         if (!translation && selected.word.split(' ').length > 3) return;
       }
 
-      lookupRange = selected.range;
+      getLookupAnchor = selected.getAnchorRect;
       lookup = {
         word: selected.word,
         result: res.result ?? null,
         translation,
+        canDownloadTranslator,
         saved: Boolean(res.saved),
         anchorRect: selected.anchorRect,
       };
@@ -505,10 +511,8 @@ export default defineContentScript({
       rafLayoutId = window.requestAnimationFrame(() => {
         rafLayoutId = null;
         if (lookup) {
-          const rect = lookupRange?.getBoundingClientRect();
-          const isVisible =
-            rect && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
-          if (isVisible) lookup = { ...lookup, anchorRect: rect };
+          const rect = getLookupAnchor?.();
+          if (rect) lookup = { ...lookup, anchorRect: rect };
           else clearLookup();
         }
         if (!activeEl) {

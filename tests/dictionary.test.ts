@@ -10,11 +10,13 @@ import {
 const noun = (sense: string) => ({ m: [['Danh từ', [sense]]] as [string, string[]][] });
 
 const SHARDS: Record<string, DictionaryShard> = {
-  a: { America: noun('Châu Mỹ') },
+  a: { America: noun('Châu Mỹ'), American: noun('Người Mỹ') },
   b: { blog: noun('Nhật ký mạng'), big: { m: [['Tính từ', ['To, lớn']]] } },
-  c: { child: noun('Đứa trẻ'), children: 'child', loop: 'loop' },
+  c: { child: noun('Đứa trẻ'), children: 'child', loop: 'loop', china: noun('Sứ'), China: noun('Trung Quốc'), 'Christmas tree': noun('Cây thông') },
   g: { go: { u: 'ɡoʊ', m: [['Nội động từ', ['Đi']]], x: [['Go home.', 'Về nhà đi.'], ['Go!']] } },
-  h: { hop: noun('Bước nhảy'), hope: noun('Hy vọng') },
+  h: { He: noun('Thiên Chúa'), he: noun('Anh ấy'), hop: noun('Bước nhảy'), hope: noun('Hy vọng') },
+  j: { job: noun('Việc làm'), Job: noun('Gióp') },
+  m: { march: noun('Diễu hành'), March: noun('Tháng ba'), Monday: noun('Thứ hai') },
   p: { Polish: noun('Tiếng Ba Lan'), polish: noun('Nước bóng') },
   s: { study: noun('Sự học') },
   w: { went: 'go' },
@@ -86,13 +88,41 @@ describe('lookupWord', () => {
     ["child's", 'child'],
     ['GO', 'go'],
     ['america', 'America'],
+    ['Mondays', 'Monday'],
+    ['mondays', 'Monday'],
+    ['MONDAYS', 'Monday'],
+    ['Americans', 'American'],
+    ["America's", 'America'],
+    ['America’s', 'America'],
+    ["China's", 'China'],
+    ["china's", 'china'],
+    ['Christmas Trees', 'Christmas tree'],
+    // Capitals that only start a sentence
+    ['Jobs', 'job'],
+    ["He's", 'he'],
+    ['Marched', 'march'],
   ])('finds the base of %s', async (word, base) => {
-    expect(await baseOf(word)).toBe(base);
+    expect(await baseOf(normalizeTerm(word) ?? '')).toBe(base);
   });
 
   it('prefers the exact capitalization', async () => {
     expect(await baseOf('Polish')).toBe('Polish');
     expect(await baseOf('polish')).toBe('polish');
+  });
+
+  it.each([
+    ['the Polish', 'Polish'],
+    ['The Polish', 'Polish'],
+    ['the polish', 'polish'],
+    ['The Americans', 'American'],
+    ['to march', 'march'],
+  ])('keeps the capitals after the article in %s', async (phrase, base) => {
+    expect(await baseOf(phrase)).toBe(base);
+  });
+
+  it('reports an inflected name as it was written', async () => {
+    expect((await lookupWord('Mondays', load))?.inflectedFrom).toBe('Mondays');
+    expect((await lookupWord('Studies', load))?.inflectedFrom).toBe('studies');
   });
 
   it('does not treat agent nouns as comparatives', async () => {

@@ -4,7 +4,8 @@ import {
   explainGrammarWithChromeAi,
   getChromeAiAvailability,
   rewriteWithChromeAi,
-  translateToVietnamese,
+  translateAllToVietnamese,
+  type TranslationBatch,
 } from '../../shared/chrome-ai';
 import type {
   DialectKey,
@@ -38,6 +39,25 @@ let latestRewriteSeq = 0;
 function enqueueAi<T>(fn: () => Promise<T>): Promise<T> {
   const run = aiQueue.then(fn, fn);
   aiQueue = run.catch(() => {});
+  return run;
+}
+
+// Translations do not need Gemini Nano, so they never wait behind a slow AI answer
+let translateQueue: Promise<unknown> = Promise.resolve();
+const latestTranslateSeq = new Map<string, number>();
+let translateSeq = 0;
+
+/** Each page only shows its latest word, so a new request drops what is left of its old one. */
+function translateFor(client: string, sentences: string[]): Promise<TranslationBatch> {
+  const seq = ++translateSeq;
+  latestTranslateSeq.set(client, seq);
+  const isStale = () => latestTranslateSeq.get(client) !== seq;
+  const run = translateQueue
+    .then(() => translateAllToVietnamese(sentences, isStale))
+    .finally(() => {
+      if (!isStale()) latestTranslateSeq.delete(client);
+    });
+  translateQueue = run.catch(() => {});
   return run;
 }
 
@@ -396,14 +416,8 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'OFFSCREEN_TRANSLATE') {
-      enqueueAi(async () => {
-        const translations: (string | null)[] = [];
-        for (const sentence of message.sentences) {
-          translations.push(await translateToVietnamese(sentence));
-        }
-        return translations;
-      })
-        .then((translations) => sendResponse({ ok: true, translations }))
+      translateFor(message.client, message.sentences)
+        .then((batch) => sendResponse({ ok: true, ...batch }))
         .catch(() => sendResponse({ ok: false }));
       return true;
     }

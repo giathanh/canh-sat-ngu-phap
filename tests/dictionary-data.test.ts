@@ -34,10 +34,18 @@ describe('bundled dictionary', () => {
     ['Climate Change', 'climate change', 'Biến đổi khí hậu'],
     ['the deadline', 'deadline', ''],
     ['well known', 'well-known', ''],
+    ['the Polish', 'Polish', 'Ba Lan'],
+    ['Mondays', 'Monday', 'thứ hai'],
+    ["America's", 'America', 'Mỹ'],
   ])('explains the phrase %s', async (phrase, base, meaning) => {
     const entry = (await lookupWord(phrase, load))?.entry;
     expect(entry?.word).toBe(base);
     expect(entry?.meanings[0]?.senses.join(' ')).toContain(meaning);
+  });
+
+  it('pronounces the pronoun "us" and the country "US" differently', async () => {
+    expect((await lookupWord('us', load))?.entry.ipaUs).toBe('ʌs');
+    expect((await lookupWord('US Virgin Islands', load))?.entry.ipaUs).toMatch(/^ˌjuˈɛs /);
   });
 
   it('does not invent phrases', async () => {

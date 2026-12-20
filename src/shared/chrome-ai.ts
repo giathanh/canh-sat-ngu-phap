@@ -94,6 +94,11 @@ function getTranslatorApi(): TranslatorStatic | undefined {
   return (globalThis as unknown as { Translator?: TranslatorStatic }).Translator;
 }
 
+/** Not every Chrome version offers the API in service workers. */
+export function hasTranslatorApi(): boolean {
+  return getTranslatorApi() !== undefined;
+}
+
 function toAvailability(status: string): ChromeAiAvailability {
   if (status === 'available' || status === 'readily') return 'available';
   if (status === 'downloading') return 'downloading';
@@ -185,13 +190,10 @@ export async function downloadTranslator(
 }
 
 /**
- * Translates English text to Vietnamese while keeping quoted English intact.
+ * Translates one text while keeping quoted English intact.
  * Without the placeholders, `use "goes", not "go"` becomes `dùng "đi", không phải "đi"`.
  */
-export async function translateToVietnamese(text: string): Promise<string | null> {
-  const api = getTranslatorApi();
-  if (!api || (await getTranslatorAvailability()) !== 'available') return null;
-
+async function translateWith(session: TranslatorSession, text: string): Promise<string | null> {
   const quotes: string[] = [];
   const masked = text.replace(/["“]([^"“”\n]+)["”]/g, (_match, quote: string) => {
     let index = quotes.indexOf(quote);
@@ -199,9 +201,7 @@ export async function translateToVietnamese(text: string): Promise<string | null
     return `"Q${index + 1}"`;
   });
 
-  let session: TranslatorSession | null = null;
   try {
-    session = await api.create(TRANSLATOR_OPTIONS);
     const translated = await session.translate(masked);
     const restored = new Set<number>();
     const result = translated.replace(/["“”]Q(\d+)["“”]/g, (match, n: string) => {
@@ -214,9 +214,45 @@ export async function translateToVietnamese(text: string): Promise<string | null
     return restored.size === quotes.length ? result.trim() || null : null;
   } catch {
     return null;
+  }
+}
+
+export interface TranslationBatch {
+  status: ChromeAiAvailability;
+  /** Same order as the input; null when a text could not be translated. */
+  translations: (string | null)[];
+}
+
+/**
+ * Translates English texts to Vietnamese with a single translator, if the pack is ready.
+ * Texts left when `isCancelled` turns true stay null.
+ */
+export async function translateAllToVietnamese(
+  texts: string[],
+  isCancelled: () => boolean = () => false,
+): Promise<TranslationBatch> {
+  const translations: (string | null)[] = texts.map(() => null);
+  const status = await getTranslatorAvailability();
+  const api = getTranslatorApi();
+  if (!api || status !== 'available' || isCancelled()) return { status, translations };
+
+  let session: TranslatorSession | null = null;
+  try {
+    session = await api.create(TRANSLATOR_OPTIONS);
+    for (const [i, text] of texts.entries()) {
+      if (isCancelled()) break;
+      translations[i] = await translateWith(session, text);
+    }
+  } catch {
+    // Chrome refused to create a translator; the texts stay untranslated
   } finally {
     session?.destroy?.();
   }
+  return { status, translations };
+}
+
+export async function translateToVietnamese(text: string): Promise<string | null> {
+  return (await translateAllToVietnamese([text])).translations[0] ?? null;
 }
 
 /** Runs one prompt and returns the parsed JSON answer, or null when the model is not ready. */
