@@ -1,0 +1,94 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { getSelectedWord, pickWord } from '../src/entrypoints/content/word-selection';
+
+const pick = (text: string, selected: string) => {
+  const start = text.indexOf(selected);
+  return pickWord(text, start, start + selected.length);
+};
+
+describe('pickWord', () => {
+  it.each([
+    ['She met the deadline.', 'deadline', 'deadline'],
+    ['She met the deadline.', ' deadline', 'deadline'],
+    ['She met the deadline.', 'eadlin', 'deadline'],
+    ['A well-known song', 'well-known', 'well-known'],
+    ['She met the deadline.', 'the deadline', 'the deadline'],
+    ['They kick off today.', 'ick of', 'kick off'],
+    ['They kick\n  off today.', 'kick\n  off', 'kick off'],
+    ['Bring food, water and salt', 'food, water', null],
+    ['One two three four five six', 'One two three four five six', null],
+    ['She met the deadline.', ' ', null],
+    ['Set sha256 here', 'sha', null],
+  ])('in %j, %j gives %j', (text, selected, expected) => {
+    expect(pick(text, selected)?.word ?? null).toBe(expected);
+  });
+
+  it('skips Vietnamese words but keeps English ones in Vietnamese sentences', () => {
+    const text = 'Tôi cần nộp báo cáo trước deadline vì con tôi đang ốm.';
+    expect(pick(text, 'con')).toBeNull();
+    expect(pick(text, 'báo')).toBeNull();
+    expect(pick(text, 'báo cáo')).toBeNull();
+    expect(pick('Tuần sau chúng tôi sẽ set up hệ thống mới.', 'set up')?.word).toBe('set up');
+    expect(pick(text, 'deadline')).toEqual({ word: 'deadline', inVietnameseText: true });
+  });
+
+  it('keeps syllable-like English words in English sentences', () => {
+    expect(pick('The pros and con of it', 'con')?.word).toBe('con');
+  });
+});
+
+describe('getSelectedWord', () => {
+  beforeAll(() => {
+    // jsdom has no layout
+    Range.prototype.getBoundingClientRect = () => new DOMRect(10, 20, 30, 10);
+    Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 200, 40);
+    globalThis.DOMRect ??= class {
+      constructor(
+        public x = 0,
+        public y = 0,
+        public width = 0,
+        public height = 0,
+      ) {}
+    } as unknown as typeof DOMRect;
+  });
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  const selectText = (node: Text, word: string) => {
+    const start = node.data.indexOf(word);
+    window.getSelection()?.setBaseAndExtent(node, start, node, start + word.length);
+    return getSelectedWord({ target: node.parentElement, clientX: 5, clientY: 50 });
+  };
+
+  it('reads a word split across inline elements', () => {
+    document.body.innerHTML = '<p>An <b>amb</b>itious plan</p>';
+    const bold = document.querySelector('b')?.firstChild as Text;
+    const rest = document.querySelector('p')?.lastChild as Text;
+    window.getSelection()?.setBaseAndExtent(bold, 0, rest, 'itious'.length);
+    const result = getSelectedWord({ target: rest.parentElement, clientX: 0, clientY: 0 });
+    expect(result?.word).toBe('ambitious');
+    expect(result?.range).not.toBeNull();
+  });
+
+  it('ignores code blocks', () => {
+    document.body.innerHTML = '<pre>const schedule = 1</pre><p>const schedule = 1</p>';
+    const [code, text] = [...document.body.children].map((el) => el.firstChild as Text);
+    expect(selectText(code!, 'schedule')).toBeNull();
+    expect(selectText(text!, 'schedule')?.word).toBe('schedule');
+  });
+
+  it('reads textareas but never password fields', () => {
+    document.body.innerHTML =
+      '<textarea>an ambitious plan</textarea><input type="password" value="ambitious">';
+    const textarea = document.querySelector('textarea')!;
+    textarea.setSelectionRange(3, 12);
+    const result = getSelectedWord({ target: textarea, clientX: 5, clientY: 50 });
+    expect(result?.word).toBe('ambitious');
+    expect(result?.range).toBeNull();
+    const password = document.querySelector('input')!;
+    password.setSelectionRange(0, 9);
+    expect(getSelectedWord({ target: password, clientX: 5, clientY: 50 })).toBeNull();
+  });
+});

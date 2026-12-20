@@ -4,6 +4,7 @@ import {
   explainGrammarWithChromeAi,
   getChromeAiAvailability,
   rewriteWithChromeAi,
+  translateToVietnamese,
 } from '../../shared/chrome-ai';
 import type {
   DialectKey,
@@ -391,6 +392,19 @@ chrome.runtime.onMessage.addListener(
       })
         .then((rewrite) => sendResponse({ ok: Boolean(rewrite), rewrite }))
         .catch(() => sendResponse({ ok: false, rewrite: null }));
+      return true;
+    }
+
+    if (message.type === 'OFFSCREEN_TRANSLATE') {
+      enqueueAi(async () => {
+        const translations: (string | null)[] = [];
+        for (const sentence of message.sentences) {
+          translations.push(await translateToVietnamese(sentence));
+        }
+        return translations;
+      })
+        .then((translations) => sendResponse({ ok: true, translations }))
+        .catch(() => sendResponse({ ok: false }));
       return true;
     }
 

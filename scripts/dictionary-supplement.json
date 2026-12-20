@@ -1,0 +1,1176 @@
+{
+ "ipa": {
+  "the": "ðə",
+  "a": "ə",
+  "read": "rid"
+ },
+ "firstPos": {
+  "well": "Phó từ",
+  "just": "Phó từ",
+  "even": "Phó từ",
+  "still": "Phó từ",
+  "too": "Phó từ",
+  "will": "Trợ động từ",
+  "may": "Trợ động từ",
+  "might": "Trợ động từ",
+  "must": "Trợ động từ",
+  "last": "Tính từ",
+  "kind": "Danh từ",
+  "mean": "Động từ",
+  "or": "Liên từ",
+  "in": "Giới từ"
+ },
+ "forcedForms": [
+  "are",
+  "am",
+  "does",
+  "did",
+  "done",
+  "has",
+  "had",
+  "an",
+  "been",
+  "was",
+  "were",
+  "won",
+  "goes",
+  "gone",
+  "men",
+  "women",
+  "children"
+ ],
+ "forms": {
+  "am": "be",
+  "are": "be",
+  "is": "be",
+  "was": "be",
+  "were": "be",
+  "been": "be",
+  "being": "be",
+  "has": "have",
+  "had": "have",
+  "did": "do",
+  "done": "do",
+  "does": "do",
+  "went": "go",
+  "gone": "go",
+  "goes": "go",
+  "made": "make",
+  "came": "come",
+  "found": "find",
+  "felt": "feel",
+  "ran": "run",
+  "spent": "spend",
+  "spoke": "speak",
+  "spoken": "speak",
+  "stole": "steal",
+  "stolen": "steal",
+  "drove": "drive",
+  "driven": "drive",
+  "wrote": "write",
+  "written": "write",
+  "hid": "hide",
+  "hidden": "hide",
+  "led": "lead",
+  "fed": "feed",
+  "laid": "lay",
+  "lain": "lie",
+  "rang": "ring",
+  "rung": "ring",
+  "mistook": "mistake",
+  "mistaken": "mistake",
+  "blew": "blow",
+  "blown": "blow",
+  "shook": "shake",
+  "shaken": "shake",
+  "grew": "grow",
+  "grown": "grow",
+  "wore": "wear",
+  "worn": "wear",
+  "lent": "lend",
+  "rode": "ride",
+  "ridden": "ride",
+  "showed": "show",
+  "shown": "show",
+  "tore": "tear",
+  "torn": "tear",
+  "beaten": "beat",
+  "bit": "bite",
+  "bitten": "bite",
+  "dug": "dig",
+  "bore": "bear",
+  "snuck": "sneak",
+  "swelled": "swell",
+  "swollen": "swell",
+  "flew": "fly",
+  "flown": "fly",
+  "panicked": "panic",
+  "panicking": "panic",
+  "spun": "spin",
+  "spat": "spit",
+  "undid": "undo",
+  "undone": "undo",
+  "took": "take",
+  "taken": "take",
+  "gave": "give",
+  "given": "give",
+  "knew": "know",
+  "known": "know",
+  "saw": "see",
+  "seen": "see",
+  "said": "say",
+  "says": "say",
+  "told": "tell",
+  "thought": "think",
+  "got": "get",
+  "gotten": "get",
+  "kept": "keep",
+  "left": "leave",
+  "lost": "lose",
+  "met": "meet",
+  "paid": "pay",
+  "sent": "send",
+  "sat": "sit",
+  "stood": "stand",
+  "taught": "teach",
+  "won": "win",
+  "bought": "buy",
+  "brought": "bring",
+  "built": "build",
+  "caught": "catch",
+  "chose": "choose",
+  "chosen": "choose",
+  "drew": "draw",
+  "drawn": "draw",
+  "drank": "drink",
+  "drunk": "drink",
+  "ate": "eat",
+  "eaten": "eat",
+  "fell": "fall",
+  "fallen": "fall",
+  "fought": "fight",
+  "forgot": "forget",
+  "forgotten": "forget",
+  "forgave": "forgive",
+  "forgiven": "forgive",
+  "froze": "freeze",
+  "frozen": "freeze",
+  "heard": "hear",
+  "held": "hold",
+  "meant": "mean",
+  "rose": "rise",
+  "risen": "rise",
+  "sang": "sing",
+  "sung": "sing",
+  "sank": "sink",
+  "sunk": "sink",
+  "slept": "sleep",
+  "slid": "slide",
+  "sold": "sell",
+  "shone": "shine",
+  "shot": "shoot",
+  "sought": "seek",
+  "stuck": "stick",
+  "struck": "strike",
+  "stricken": "strike",
+  "swore": "swear",
+  "sworn": "swear",
+  "swept": "sweep",
+  "swam": "swim",
+  "swum": "swim",
+  "swung": "swing",
+  "threw": "throw",
+  "thrown": "throw",
+  "understood": "understand",
+  "woke": "wake",
+  "woken": "wake",
+  "wept": "weep",
+  "wound": "wind",
+  "withdrew": "withdraw",
+  "withdrawn": "withdraw",
+  "became": "become",
+  "began": "begin",
+  "begun": "begin",
+  "bent": "bend",
+  "bled": "bleed",
+  "bred": "breed",
+  "broke": "break",
+  "broken": "break",
+  "burnt": "burn",
+  "clung": "cling",
+  "crept": "creep",
+  "dealt": "deal",
+  "dreamt": "dream",
+  "fled": "flee",
+  "flung": "fling",
+  "hung": "hang",
+  "knelt": "kneel",
+  "leapt": "leap",
+  "learnt": "learn",
+  "lit": "light",
+  "overcame": "overcome",
+  "overtook": "overtake",
+  "proven": "prove",
+  "sewn": "sew",
+  "shrank": "shrink",
+  "shrunk": "shrink",
+  "slung": "sling",
+  "smelt": "smell",
+  "sped": "speed",
+  "spelt": "spell",
+  "spilt": "spill",
+  "sprang": "spring",
+  "sprung": "spring",
+  "stung": "sting",
+  "stank": "stink",
+  "stunk": "stink",
+  "strove": "strive",
+  "striven": "strive",
+  "undertook": "undertake",
+  "undertaken": "undertake",
+  "upheld": "uphold",
+  "wove": "weave",
+  "woven": "weave",
+  "wrung": "wring",
+  "arose": "arise",
+  "arisen": "arise",
+  "awoke": "awake",
+  "awoken": "awake",
+  "bound": "bind",
+  "bade": "bid",
+  "foresaw": "foresee",
+  "foreseen": "foresee",
+  "rebuilt": "rebuild",
+  "rewrote": "rewrite",
+  "rewritten": "rewrite",
+  "withheld": "withhold",
+  "withstood": "withstand",
+  "lying": "lie",
+  "dying": "die",
+  "tying": "tie",
+  "children": "child",
+  "men": "man",
+  "women": "woman",
+  "people": "person",
+  "feet": "foot",
+  "teeth": "tooth",
+  "mice": "mouse",
+  "geese": "goose",
+  "lives": "life",
+  "wives": "wife",
+  "knives": "knife",
+  "leaves": "leaf",
+  "wolves": "wolf",
+  "shelves": "shelf",
+  "halves": "half",
+  "thieves": "thief",
+  "loaves": "loaf",
+  "calves": "calf",
+  "selves": "self",
+  "policemen": "policeman",
+  "firemen": "fireman",
+  "businessmen": "businessman",
+  "grandchildren": "grandchild",
+  "criteria": "criterion",
+  "phenomena": "phenomenon",
+  "analyses": "analysis",
+  "crises": "crisis",
+  "hypotheses": "hypothesis",
+  "theses": "thesis",
+  "bases": "basis",
+  "diagnoses": "diagnosis",
+  "indices": "index",
+  "matrices": "matrix",
+  "vertices": "vertex",
+  "appendices": "appendix",
+  "cacti": "cactus",
+  "fungi": "fungus",
+  "nuclei": "nucleus",
+  "stimuli": "stimulus",
+  "alumni": "alumnus",
+  "curricula": "curriculum",
+  "bacteria": "bacterium",
+  "media": "medium",
+  "mediums": "medium",
+  "roses": "rose",
+  "termites": "termite",
+  "best": "good",
+  "better": "good",
+  "worst": "bad",
+  "worse": "bad",
+  "eldest": "old",
+  "these": "this",
+  "those": "that",
+  "an": "a",
+  "ok": "OK",
+  "didn't": "do",
+  "doesn't": "do",
+  "don't": "do",
+  "isn't": "be",
+  "aren't": "be",
+  "wasn't": "be",
+  "weren't": "be",
+  "hasn't": "have",
+  "haven't": "have",
+  "hadn't": "have",
+  "can't": "can",
+  "couldn't": "can",
+  "won't": "will",
+  "wouldn't": "will",
+  "shouldn't": "should",
+  "mustn't": "must",
+  "needn't": "need"
+ },
+ "entries": {
+  "I": {
+   "meanings": {
+    "Đại từ nhân xưng": [
+     "Tôi, mình, em, anh... (người đang nói, làm chủ ngữ)"
+    ]
+   },
+   "us": "aɪ"
+  },
+  "new": {
+   "meanings": {
+    "Tính từ": [
+     "Mới",
+     "Mới lạ, chưa quen",
+     "Mới vào nghề, mới đến"
+    ]
+   },
+   "us": "nu",
+   "uk": "njuː"
+  },
+  "white": {
+   "meanings": {
+    "Tính từ": [
+     "Trắng",
+     "(thuộc) người da trắng",
+     "Tái nhợt, trắng bệch"
+    ],
+    "Danh từ": [
+     "Màu trắng",
+     "Lòng trắng (trứng, mắt)",
+     "Người da trắng"
+    ]
+   },
+   "uk": "waɪt"
+  },
+  "table": {
+   "meanings": {
+    "Danh từ": [
+     "Cái bàn",
+     "Bảng, bảng biểu",
+     "Những người ngồi quanh bàn"
+    ],
+    "Động từ": [
+     "Đưa ra bàn bạc (Anh)",
+     "Hoãn bàn lại (Mỹ)"
+    ]
+   },
+   "uk": "ˈteɪbəl"
+  },
+  "eat": {
+   "meanings": {
+    "Động từ": [
+     "Ăn",
+     "Ăn mòn, ăn thủng",
+     "Tiêu tốn, ngốn (tiền, thời gian...)"
+    ]
+   },
+   "uk": "iːt"
+  },
+  "baby": {
+   "meanings": {
+    "Danh từ": [
+     "Em bé, trẻ sơ sinh",
+     "Con (thú) mới sinh",
+     "Cưng, em yêu (cách gọi thân mật)"
+    ],
+    "Tính từ": [
+     "Nhỏ, còn non"
+    ],
+    "Động từ": [
+     "Nâng niu, chiều như em bé"
+    ]
+   },
+   "uk": "ˈbeɪbi"
+  },
+  "machine": {
+   "meanings": {
+    "Danh từ": [
+     "Máy, máy móc",
+     "Bộ máy (tổ chức, chính quyền...)"
+    ],
+    "Động từ": [
+     "Gia công bằng máy"
+    ]
+   },
+   "uk": "məˈʃiːn"
+  },
+  "problem": {
+   "meanings": {
+    "Danh từ": [
+     "Vấn đề, khó khăn cần giải quyết",
+     "Bài toán",
+     "Điều rắc rối"
+    ],
+    "Tính từ": [
+     "Khó bảo, có vấn đề"
+    ]
+   },
+   "uk": "ˈprɒbləm"
+  },
+  "single": {
+   "meanings": {
+    "Tính từ": [
+     "Đơn, một, duy nhất",
+     "Độc thân",
+     "Dành cho một người",
+     "Từng... một (nhấn mạnh)"
+    ],
+    "Danh từ": [
+     "Đĩa đơn, bài hát phát hành riêng",
+     "Vé một chiều (Anh)",
+     "Người độc thân"
+    ],
+    "Động từ": [
+     "Chọn riêng ra (single out)"
+    ]
+   },
+   "uk": "ˈsɪŋɡəl"
+  },
+  "who": {
+   "meanings": {
+    "Đại từ": [
+     "Ai, người nào (để hỏi)",
+     "Người mà (đại từ quan hệ)"
+    ]
+   },
+   "us": "hu",
+   "uk": "huː"
+  },
+  "whose": {
+   "meanings": {
+    "Từ hạn định": [
+     "Của ai"
+    ],
+    "Đại từ": [
+     "Cái của ai",
+     "Mà... của người đó, của vật đó (đại từ quan hệ)"
+    ]
+   },
+   "us": "huz",
+   "uk": "huːz"
+  },
+  "which": {
+   "meanings": {
+    "Từ hạn định": [
+     "Nào (chọn trong số đã biết)"
+    ],
+    "Đại từ": [
+     "Cái nào, người nào",
+     "Cái mà, điều mà (đại từ quan hệ)"
+    ]
+   },
+   "uk": "wɪtʃ"
+  },
+  "off": {
+   "meanings": {
+    "Phó từ": [
+     "Rời đi, ra xa",
+     "Tắt, ngừng hoạt động",
+     "Nghỉ (làm, học)",
+     "Được giảm (giá)",
+     "Bị hủy, bị hoãn"
+    ],
+    "Giới từ": [
+     "Ra khỏi, rời khỏi",
+     "Cách, gần"
+    ],
+    "Tính từ": [
+     "Ôi, hỏng (thức ăn)",
+     "Tắt, không hoạt động",
+     "Không ổn, không đúng"
+    ]
+   },
+   "uk": "ɒf"
+  },
+  "yourself": {
+   "meanings": {
+    "Đại từ phản thân": [
+     "Chính bạn; tự mình"
+    ]
+   },
+   "uk": "jɔːˈself"
+  },
+  "himself": {
+   "meanings": {
+    "Đại từ phản thân": [
+     "Chính anh ấy, ông ấy; tự mình"
+    ]
+   },
+   "uk": "hɪmˈself"
+  },
+  "herself": {
+   "meanings": {
+    "Đại từ phản thân": [
+     "Chính cô ấy, bà ấy; tự mình"
+    ]
+   },
+   "uk": "hɜːˈself"
+  },
+  "ourselves": {
+   "meanings": {
+    "Đại từ phản thân": [
+     "Chính chúng ta, chúng tôi; tự mình"
+    ]
+   },
+   "uk": "aʊəˈselvz"
+  },
+  "yourselves": {
+   "meanings": {
+    "Đại từ phản thân": [
+     "Chính các bạn; tự mình"
+    ]
+   },
+   "uk": "jɔːˈselvz"
+  },
+  "oneself": {
+   "meanings": {
+    "Đại từ phản thân": [
+     "Chính mình; tự mình"
+    ]
+   },
+   "uk": "wʌnˈself"
+  },
+  "born": {
+   "meanings": {
+    "Tính từ": [
+     "Được sinh ra",
+     "Bẩm sinh, có năng khiếu từ nhỏ"
+    ]
+   },
+   "uk": "bɔːn"
+  },
+  "invitation": {
+   "meanings": {
+    "Danh từ": [
+     "Lời mời, sự mời",
+     "Giấy mời, thiệp mời"
+    ]
+   },
+   "uk": "ˌɪnvɪˈteɪʃən"
+  },
+  "opera": {
+   "meanings": {
+    "Danh từ": [
+     "Nhạc kịch ô-pê-ra",
+     "Nhà hát nhạc kịch"
+    ]
+   },
+   "uk": "ˈɒpərə"
+  },
+  "district": {
+   "meanings": {
+    "Danh từ": [
+     "Quận, huyện",
+     "Khu vực, vùng"
+    ]
+   },
+   "uk": "ˈdɪstrɪkt"
+  },
+  "makeup": {
+   "meanings": {
+    "Danh từ": [
+     "Đồ trang điểm; sự trang điểm",
+     "Cấu tạo, thành phần",
+     "Bài thi bù, buổi học bù (Mỹ)"
+    ]
+   }
+  },
+  "fur": {
+   "meanings": {
+    "Danh từ": [
+     "Bộ lông thú",
+     "Áo lông thú",
+     "Cặn, cáu (trong ấm nước); tưa lưỡi"
+    ]
+   },
+   "uk": "fɜː"
+  },
+  "teenage": {
+   "meanings": {
+    "Tính từ": [
+     "Ở tuổi thiếu niên (13–19 tuổi)"
+    ]
+   }
+  },
+  "OK": {
+   "meanings": {
+    "Thán từ": [
+     "Được, đồng ý, ổn"
+    ],
+    "Tính từ": [
+     "Ổn, tạm được"
+    ],
+    "Động từ": [
+     "Chấp thuận"
+    ],
+    "Danh từ": [
+     "Sự đồng ý"
+    ]
+   },
+   "us": "ˌoʊˈkeɪ",
+   "uk": "ˌəʊˈkeɪ"
+  },
+  "app": {
+   "meanings": {
+    "Danh từ": [
+     "Ứng dụng (phần mềm trên điện thoại, máy tính)"
+    ]
+   },
+   "us": "æp",
+   "uk": "æp"
+  },
+  "flashlight": {
+   "meanings": {
+    "Danh từ": [
+     "Đèn pin (Mỹ)"
+    ]
+   }
+  },
+  "haircut": {
+   "meanings": {
+    "Danh từ": [
+     "Sự cắt tóc",
+     "Kiểu tóc"
+    ]
+   }
+  },
+  "cellphone": {
+   "meanings": {
+    "Danh từ": [
+     "Điện thoại di động (Mỹ)"
+    ]
+   }
+  },
+  "visa": {
+   "meanings": {
+    "Danh từ": [
+     "Thị thực, visa"
+    ]
+   },
+   "uk": "ˈviːzə"
+  },
+  "stove": {
+   "meanings": {
+    "Danh từ": [
+     "Bếp lò, bếp nấu",
+     "Lò sưởi"
+    ]
+   }
+  },
+  "lifestyle": {
+   "meanings": {
+    "Danh từ": [
+     "Lối sống, phong cách sống"
+    ]
+   }
+  },
+  "coronavirus": {
+   "meanings": {
+    "Danh từ": [
+     "Vi-rút corona"
+    ]
+   },
+   "us": "kəˈroʊnəˌvaɪrəs"
+  },
+  "fireplace": {
+   "meanings": {
+    "Danh từ": [
+     "Lò sưởi (xây trong tường)"
+    ]
+   }
+  },
+  "hometown": {
+   "meanings": {
+    "Danh từ": [
+     "Quê hương, thành phố quê nhà"
+    ]
+   }
+  },
+  "restroom": {
+   "meanings": {
+    "Danh từ": [
+     "Nhà vệ sinh công cộng (Mỹ)"
+    ]
+   }
+  },
+  "co-worker": {
+   "meanings": {
+    "Danh từ": [
+     "Đồng nghiệp"
+    ]
+   },
+   "us": "ˈkoʊˌwɝkɚ",
+   "uk": "ˌkəʊˈwɜːkə"
+  },
+  "hardworking": {
+   "meanings": {
+    "Tính từ": [
+     "Chăm chỉ, cần cù"
+    ]
+   }
+  },
+  "strongly": {
+   "meanings": {
+    "Phó từ": [
+     "Mạnh mẽ",
+     "Một cách kiên quyết, dứt khoát"
+    ]
+   }
+  },
+  "emotionally": {
+   "meanings": {
+    "Phó từ": [
+     "Về mặt cảm xúc",
+     "Một cách xúc động"
+    ]
+   }
+  },
+  "seatbelt": {
+   "meanings": {
+    "Danh từ": [
+     "Dây an toàn (trên xe, máy bay)"
+    ]
+   },
+   "us": "ˈsitˌbɛlt"
+  },
+  "mother-in-law": {
+   "meanings": {
+    "Danh từ": [
+     "Mẹ chồng, mẹ vợ"
+    ]
+   },
+   "us": "ˈmʌðɚ ɪn ˌlɔ"
+  },
+  "father-in-law": {
+   "meanings": {
+    "Danh từ": [
+     "Bố chồng, bố vợ"
+    ]
+   },
+   "us": "ˈfɑðɚ ɪn ˌlɔ"
+  },
+  "brother-in-law": {
+   "meanings": {
+    "Danh từ": [
+     "Anh rể, em rể; anh/em chồng, anh/em vợ"
+    ]
+   },
+   "us": "ˈbrʌðɚ ɪn ˌlɔ"
+  },
+  "sister-in-law": {
+   "meanings": {
+    "Danh từ": [
+     "Chị dâu, em dâu; chị/em chồng, chị/em vợ"
+    ]
+   },
+   "us": "ˈsɪstɚ ɪn ˌlɔ"
+  },
+  "son-in-law": {
+   "meanings": {
+    "Danh từ": [
+     "Con rể"
+    ]
+   },
+   "us": "ˈsʌn ɪn ˌlɔ"
+  },
+  "workplace": {
+   "meanings": {
+    "Danh từ": [
+     "Nơi làm việc"
+    ]
+   }
+  },
+  "homemade": {
+   "meanings": {
+    "Tính từ": [
+     "Tự làm ở nhà, nhà làm"
+    ]
+   }
+  },
+  "sunscreen": {
+   "meanings": {
+    "Danh từ": [
+     "Kem chống nắng"
+    ]
+   }
+  },
+  "hairstyle": {
+   "meanings": {
+    "Danh từ": [
+     "Kiểu tóc"
+    ]
+   }
+  },
+  "nightclub": {
+   "meanings": {
+    "Danh từ": [
+     "Câu lạc bộ đêm, hộp đêm"
+    ]
+   }
+  },
+  "freshman": {
+   "meanings": {
+    "Danh từ": [
+     "Sinh viên năm nhất (Mỹ)",
+     "Học sinh lớp 9 (Mỹ)"
+    ]
+   }
+  },
+  "kilo": {
+   "meanings": {
+    "Danh từ": [
+     "Ki-lô, ki-lô-gam"
+    ]
+   }
+  },
+  "worldwide": {
+   "meanings": {
+    "Tính từ": [
+     "Trên toàn thế giới"
+    ],
+    "Phó từ": [
+     "Khắp thế giới"
+    ]
+   }
+  },
+  "paycheck": {
+   "meanings": {
+    "Danh từ": [
+     "Tiền lương; séc trả lương (Mỹ)"
+    ]
+   }
+  },
+  "nerd": {
+   "meanings": {
+    "Danh từ": [
+     "Mọt sách, người đam mê một lĩnh vực đến mức kém giao tiếp"
+    ]
+   }
+  },
+  "tablecloth": {
+   "meanings": {
+    "Danh từ": [
+     "Khăn trải bàn"
+    ]
+   }
+  },
+  "self-defense": {
+   "meanings": {
+    "Danh từ": [
+     "Sự tự vệ"
+    ]
+   },
+   "us": "ˌsɛlf dɪˈfɛns"
+  },
+  "harbor": {
+   "meanings": {
+    "Danh từ": [
+     "Bến cảng",
+     "Nơi ẩn náu"
+    ],
+    "Động từ": [
+     "Che giấu, chứa chấp",
+     "Nuôi giữ (ý nghĩ, tình cảm)"
+    ]
+   }
+  },
+  "temporarily": {
+   "meanings": {
+    "Phó từ": [
+     "Tạm thời"
+    ]
+   }
+  },
+  "teammate": {
+   "meanings": {
+    "Danh từ": [
+     "Đồng đội"
+    ]
+   }
+  },
+  "outspoken": {
+   "meanings": {
+    "Tính từ": [
+     "Thẳng thắn, nói thẳng"
+    ]
+   }
+  },
+  "healthcare": {
+   "meanings": {
+    "Danh từ": [
+     "Chăm sóc sức khỏe, y tế"
+    ]
+   }
+  },
+  "username": {
+   "meanings": {
+    "Danh từ": [
+     "Tên người dùng, tên đăng nhập"
+    ]
+   },
+   "us": "ˈjuzɚˌneɪm"
+  },
+  "burger": {
+   "meanings": {
+    "Danh từ": [
+     "Bánh mì kẹp thịt, burger"
+    ]
+   }
+  },
+  "lifeguard": {
+   "meanings": {
+    "Danh từ": [
+     "Nhân viên cứu hộ (bể bơi, bãi biển)"
+    ]
+   }
+  },
+  "courtroom": {
+   "meanings": {
+    "Danh từ": [
+     "Phòng xử án"
+    ]
+   }
+  },
+  "vibe": {
+   "meanings": {
+    "Danh từ": [
+     "Không khí, cảm giác mà một người hay một nơi mang lại"
+    ]
+   },
+   "us": "vaɪb"
+  },
+  "exclusively": {
+   "meanings": {
+    "Phó từ": [
+     "Dành riêng, độc quyền",
+     "Chỉ, duy nhất"
+    ]
+   }
+  },
+  "wisely": {
+   "meanings": {
+    "Phó từ": [
+     "Một cách khôn ngoan"
+    ]
+   }
+  },
+  "drunken": {
+   "meanings": {
+    "Tính từ": [
+     "Say rượu"
+    ]
+   }
+  },
+  "northeastern": {
+   "meanings": {
+    "Tính từ": [
+     "(thuộc) phía đông bắc"
+    ]
+   }
+  },
+  "second-hand": {
+   "meanings": {
+    "Tính từ": [
+     "Cũ, đã qua sử dụng",
+     "Gián tiếp, nghe lại từ người khác"
+    ]
+   },
+   "us": "ˌsɛkənd ˈhænd"
+  },
+  "jitter": {
+   "meanings": {
+    "Danh từ": [
+     "Sự rung, sự chập chờn (tín hiệu)",
+     "Sự bồn chồn (the jitters)"
+    ],
+    "Động từ": [
+     "Bồn chồn, run rẩy"
+    ]
+   }
+  },
+  "pluggable": {
+   "meanings": {
+    "Tính từ": [
+     "Có thể cắm thêm, có thể ghép nối"
+    ]
+   }
+  },
+  "mashup": {
+   "meanings": {
+    "Danh từ": [
+     "Bản phối trộn, sự kết hợp nhiều nguồn"
+    ]
+   }
+  },
+  "Zen": {
+   "meanings": {
+    "Danh từ": [
+     "Thiền, Thiền tông"
+    ]
+   }
+  },
+  "Asia": {
+   "meanings": {
+    "Danh từ riêng": [
+     "Châu Á"
+    ]
+   }
+  },
+  "Europe": {
+   "meanings": {
+    "Danh từ riêng": [
+     "Châu Âu"
+    ]
+   }
+  },
+  "colorblind": {
+   "meanings": {
+    "Tính từ": [
+     "Mù màu"
+    ]
+   }
+  },
+  "sushi": {
+   "meanings": {
+    "Danh từ": [
+     "Món sushi (Nhật)"
+    ]
+   }
+  },
+  "rose": {
+   "meanings": {
+    "Danh từ": [
+     "Hoa hồng",
+     "Màu hồng"
+    ],
+    "Động từ": [
+     "Quá khứ của rise"
+    ]
+   },
+   "uk": "rəʊz"
+  },
+  "water": {
+   "meanings": {
+    "Danh từ": [
+     "Nước",
+     "Vùng nước (sông, hồ, biển)"
+    ],
+    "Động từ": [
+     "Tưới nước",
+     "Cho (động vật) uống nước",
+     "Chảy nước (mắt, miệng)"
+    ]
+   },
+   "uk": "ˈwɔːtə"
+  },
+  "should": {
+   "meanings": {
+    "Trợ động từ": [
+     "Nên (khuyên nhủ)",
+     "Phải, đáng lẽ phải",
+     "Chắc là, có lẽ sẽ",
+     "Nếu như, lỡ như (trong câu điều kiện)"
+    ]
+   },
+   "us": "ʃʊd",
+   "uk": "ʃʊd"
+  },
+  "could": {
+   "meanings": {
+    "Trợ động từ": [
+     "Có thể, đã có thể (quá khứ của can)",
+     "Có thể... không? (đề nghị lịch sự)",
+     "Có thể, có lẽ (khả năng xảy ra)"
+    ]
+   },
+   "us": "kʊd"
+  },
+  "say": {
+   "meanings": {
+    "Động từ": [
+     "Nói",
+     "Nói rằng, cho biết",
+     "Viết, ghi là (biển báo, thư...)",
+     "Giả sử, chẳng hạn"
+    ],
+    "Danh từ": [
+     "Quyền phát biểu, tiếng nói (trong quyết định)"
+    ]
+   },
+   "uk": "seɪ"
+  },
+  "want": {
+   "meanings": {
+    "Động từ": [
+     "Muốn",
+     "Cần, cần phải",
+     "Truy nã (dạng bị động)"
+    ],
+    "Danh từ": [
+     "Sự thiếu thốn",
+     "Nhu cầu"
+    ]
+   },
+   "uk": "wɒnt"
+  },
+  "bound": {
+   "meanings": {
+    "Tính từ": [
+     "Chắc chắn (sẽ xảy ra): bound to",
+     "Đang trên đường đi tới: bound for",
+     "Bị ràng buộc, có nghĩa vụ"
+    ],
+    "Động từ": [
+     "Quá khứ của bind",
+     "Nhảy vọt"
+    ],
+    "Danh từ": [
+     "Giới hạn, phạm vi (số nhiều: bounds)",
+     "Cú nhảy vọt"
+    ]
+   },
+   "uk": "baʊnd"
+  },
+  "guy": {
+   "meanings": {
+    "Danh từ": [
+     "Anh chàng, gã",
+     "Mọi người, các bạn (số nhiều: guys)",
+     "Dây chằng, dây néo"
+    ]
+   },
+   "uk": "ɡaɪ"
+  },
+  "can": {
+   "meanings": {
+    "Trợ động từ": [
+     "Có thể, có khả năng",
+     "Được phép",
+     "Có lẽ (khả năng xảy ra)"
+    ],
+    "Danh từ": [
+     "Lon, hộp (đồ uống, đồ hộp)",
+     "Bình, can (đựng chất lỏng)"
+    ],
+    "Động từ": [
+     "Đóng hộp (thực phẩm)"
+    ]
+   },
+   "us": "kæn"
+  }
+ }
+}

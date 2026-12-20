@@ -1,0 +1,578 @@
+@import 'tailwindcss';
+@import '../../shared/ui/word-details.css';
+
+:root {
+  --ink: #16261b;
+  --ink-soft: #47594b;
+  --mist: #edf4ec;
+  --line: #dde8da;
+  --leaf: #3f7a3a;
+  --leaf-deep: #2c5a2d;
+  --leaf-tint: #e6f1e1;
+  --serif: ui-serif, 'New York', Georgia, 'Times New Roman', serif;
+  --toolbar-height: 76px;
+  accent-color: var(--leaf);
+}
+
+html {
+  background: var(--mist);
+}
+
+body {
+  /* Chrome shrinks text in extension pages to 75% */
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+
+/* --- Forest backdrop --- */
+
+.forest {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.forest-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.forest-mist {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 45% at 30% 12%, rgb(237 244 236 / 0.92), transparent),
+    linear-gradient(to bottom, rgb(237 244 236 / 0.15), rgb(237 244 236 / 0.55) 60%, var(--mist));
+}
+
+.forest-edge {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 150px;
+}
+
+.forest-edge-right {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.forest-culms {
+  position: absolute;
+  height: 100%;
+}
+
+.forest-leaves {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 230px;
+  transform-origin: 0 0;
+}
+
+.forest-leaves-low {
+  top: 46%;
+  left: 14px;
+  width: 170px;
+}
+
+/* The content column reaches the edges here, so only the hanging leaves stay */
+@media (max-width: 1339px) {
+  .forest-culms,
+  .forest-leaves-low {
+    display: none;
+  }
+
+  .forest-leaves {
+    width: 150px;
+  }
+}
+
+/* --- Page --- */
+
+.page {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 56px 20px 32px;
+}
+
+.page-header h1 {
+  font-size: clamp(1.9rem, 1.4rem + 2vw, 2.75rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.page-header p {
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.page-error {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fdecec;
+  color: #a11d1d;
+  font-size: 0.875rem;
+}
+
+.page footer {
+  margin-top: 40px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  height: var(--toolbar-height);
+  align-items: center;
+  margin-top: 12px;
+}
+
+/* Hides the list scrolling past behind the search box */
+.toolbar::before {
+  content: '';
+  position: absolute;
+  inset: 0 -20px;
+  z-index: -2;
+  background: linear-gradient(var(--mist) 75%, transparent);
+}
+
+/* Sits on the search box; scrolls out of view with the header */
+.toolbar-panda {
+  position: absolute;
+  right: 22px;
+  bottom: calc(100% - 34px);
+  z-index: -1;
+}
+
+.toolbar input,
+.toolbar select {
+  height: 46px;
+  border: 1px solid #c6d8c1;
+  border-radius: 14px;
+  background: #fff;
+  padding-inline: 16px;
+  font-size: 0.9375rem;
+  box-shadow: 0 6px 18px rgb(44 90 45 / 0.08);
+}
+
+.toolbar select {
+  appearance: none;
+  padding-right: 38px;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%232c5a2d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 15px center / 11px;
+}
+
+.toolbar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar input::placeholder {
+  color: #5f7163;
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+}
+
+/* --- Word list --- */
+
+.word-list {
+  min-width: 0;
+  overflow: clip;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(44 90 45 / 0.1);
+  padding: 8px;
+}
+
+.word-list h2 {
+  padding: 14px 12px 4px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--leaf);
+}
+
+.word {
+  border-radius: 14px;
+}
+
+.word-row {
+  display: flex;
+  align-items: center;
+  border-radius: inherit;
+}
+
+.word-row:hover {
+  background: #f4f9f2;
+}
+
+.word.is-open {
+  background: var(--leaf-tint);
+}
+
+.word.is-open .word-row:hover {
+  background: none;
+}
+
+.word-open {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0 9px 12px;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.word-name {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.word-ipa {
+  margin-left: 8px;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.word-meaning {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.word-remove {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-right: 6px;
+  border-radius: 10px;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: #6d7f70;
+  cursor: pointer;
+}
+
+.word-remove:hover {
+  background: #fdecec;
+  color: #a11d1d;
+}
+
+.word-inline {
+  padding: 2px 12px 14px;
+}
+
+/* --- Entry beside the list --- */
+
+.entry {
+  position: relative;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.entry-panda {
+  position: absolute;
+  right: 28px;
+  bottom: calc(100% - 34px);
+  animation: peek 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+/* Opaque, so the panda looks out from behind it */
+.entry-card {
+  position: relative;
+  min-height: min(320px, 100%);
+  overflow-y: auto;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(44 90 45 / 0.14);
+  padding: 26px 30px 30px;
+}
+
+.page .gc-word {
+  gap: 18px;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.page .gc-word-title {
+  font-family: var(--serif);
+  font-size: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.page .gc-word-ipa-row {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.page .gc-word-ipa {
+  padding: 6px 13px;
+  font-size: 0.875rem;
+  border-color: #c6d8c1;
+  background: var(--leaf-tint);
+  color: var(--leaf-deep);
+}
+
+.page .gc-word-ipa:hover {
+  background: #d5e8cd;
+}
+
+.page .gc-word-ipa-text {
+  color: var(--ink);
+}
+
+.page .gc-word-pos {
+  margin-bottom: 2px;
+  font-size: 0.8125rem;
+  color: var(--leaf);
+}
+
+.page .gc-word-more {
+  font-size: 0.875rem;
+  color: var(--leaf-deep);
+}
+
+.page .gc-word-note,
+.page .gc-word-example-vi {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.page .gc-word-examples {
+  gap: 12px;
+}
+
+/* A bamboo leaf marks each example */
+.page .gc-word-examples li {
+  position: relative;
+  padding-left: 26px;
+  border-left: none;
+}
+
+.page .gc-word-examples li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 17px;
+  height: 11px;
+  background: #8dbb7a;
+  clip-path: path('M0 10C3 3 9 0 17 0C15 7 8 11 0 10Z');
+}
+
+/* --- A–Z culm --- */
+
+.culm {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  width: 34px;
+  height: 100%;
+  max-height: 700px;
+}
+
+.culm-segment {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  margin-inline: auto;
+  background: linear-gradient(to right, #35682f, #4c8843 45%, #35682f);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The joint between two internodes */
+.culm-segment::after {
+  content: '';
+  position: absolute;
+  inset: auto -2px -1.5px;
+  z-index: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: #285026;
+}
+
+.culm-segment:first-child {
+  border-radius: 10px 10px 0 0;
+}
+
+.culm-segment:last-child {
+  border-radius: 0 0 10px 10px;
+}
+
+.culm-segment:last-child::after {
+  display: none;
+}
+
+.culm-segment:disabled {
+  background: linear-gradient(to right, #cfdfca, #dfeadb 45%, #cfdfca);
+  color: #5f7163;
+  font-weight: 500;
+  cursor: default;
+}
+
+.culm-segment:disabled::after {
+  background: #b5ccae;
+}
+
+.culm-segment:enabled:hover,
+.culm-segment[aria-current] {
+  background: linear-gradient(to right, #1f4520, #2c5a2d 45%, #1f4520);
+}
+
+.culm-segment:focus-visible {
+  z-index: 2;
+}
+
+.culm-leaf {
+  position: absolute;
+  right: calc(100% - 1px);
+  width: 30px;
+  transform: scaleX(-1);
+}
+
+/* --- Empty state --- */
+
+.empty {
+  display: grid;
+  justify-items: center;
+  margin-top: 48px;
+}
+
+.empty-card {
+  position: relative;
+  max-width: 440px;
+  padding: 32px 36px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(44 90 45 / 0.14);
+  text-align: center;
+}
+
+.empty img + .empty-card {
+  margin-top: -34px;
+}
+
+.empty-card h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.empty-card p {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+@media (min-width: 900px) {
+  /* Only the list and the entry scroll; the title, search box and panda stay put */
+  .page {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 600px;
+    padding-block: 44px 16px;
+  }
+
+  .page footer {
+    margin-top: auto;
+    padding-top: 16px;
+  }
+
+  .toolbar {
+    position: static;
+    flex-shrink: 0;
+  }
+
+  .toolbar::before {
+    display: none;
+  }
+
+  .columns {
+    flex: 1;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr);
+    gap: 24px;
+  }
+
+  .word-list {
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #b5ccae transparent;
+  }
+
+  .columns-indexed {
+    grid-template-columns: 34px minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  /* Leaves room for the panda on the right */
+  .page-header,
+  .toolbar {
+    max-width: calc(100% - 250px);
+  }
+}
+
+/* --- Motion --- */
+
+@keyframes peek {
+  from {
+    transform: translateY(70%);
+  }
+}
+
+@keyframes sway {
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .word-list {
+    scroll-behavior: smooth;
+  }
+
+  .forest-leaves {
+    animation: sway 6s ease-in-out infinite alternate;
+  }
+
+  .forest-leaves-low {
+    animation-duration: 8s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-panda {
+    animation: none;
+  }
+}

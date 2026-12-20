@@ -1,4 +1,6 @@
 import type { ChromeAiAvailability, RewriteTone } from './chrome-ai';
+import type { DictionaryResult } from './dictionary';
+import type { SavedWord } from './vocabulary';
 
 export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style';
 
@@ -43,6 +45,8 @@ export interface ExtensionSettings {
   disabledDomains: string[];
   dialect: DialectKey;
   vietnameseExplanation: boolean;
+  /** Show the dictionary card when a word is selected on a page. */
+  lookupOnSelect: boolean;
   userDictionary: string[];
   ignoredHashes: string[];
 }
@@ -52,6 +56,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   disabledDomains: [],
   dialect: 'american',
   vietnameseExplanation: true,
+  lookupOnSelect: true,
   userDictionary: [],
   ignoredHashes: [],
 };
@@ -104,6 +109,29 @@ export type RuntimeMessage =
       tone: RewriteTone;
     }
   | {
+      type: 'LOOKUP_WORD';
+      word: string;
+    }
+  | {
+      type: 'TRANSLATE_SENTENCES';
+      sentences: string[];
+    }
+  | {
+      type: 'OFFSCREEN_TRANSLATE';
+      sentences: string[];
+    }
+  | {
+      type: 'GET_SAVED_WORDS';
+    }
+  | {
+      type: 'SAVE_WORD';
+      word: string;
+    }
+  | {
+      type: 'REMOVE_SAVED_WORD';
+      word: string;
+    }
+  | {
       type: 'ADD_DICTIONARY_WORD';
       word: string;
     }
@@ -137,4 +165,22 @@ export interface CheckTextResponse {
   issues: GrammarIssue[];
   durationMs?: number;
   error?: string;
+}
+
+export interface LookupWordResponse {
+  ok: boolean;
+  /** null when the dictionary does not have the word. */
+  result?: DictionaryResult | null;
+  saved?: boolean;
+}
+
+export interface SavedWordsResponse {
+  ok: boolean;
+  words?: SavedWord[];
+}
+
+export interface TranslateSentencesResponse {
+  ok: boolean;
+  /** Same order as the request; null when a sentence could not be translated. */
+  translations?: (string | null)[];
 }
