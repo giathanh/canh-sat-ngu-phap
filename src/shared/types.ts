@@ -133,6 +133,7 @@ export type RuntimeMessage =
 export interface CheckTextResponse {
   ok: boolean;
   disabled?: boolean;
+  skipped?: boolean;
   issues: GrammarIssue[];
   durationMs?: number;
   error?: string;

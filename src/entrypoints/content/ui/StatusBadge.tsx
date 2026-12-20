@@ -4,6 +4,7 @@ interface StatusBadgeProps {
   rect: DOMRect | null;
   issueCount: number;
   loading: boolean;
+  skipped?: boolean;
   onClick: () => void;
   /** Omitted when the on-device model is not ready. */
   onRewriteClick?: (anchorRect: DOMRect) => void;
@@ -13,6 +14,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   rect,
   issueCount,
   loading,
+  skipped = false,
   onClick,
   onRewriteClick,
 }) => {
@@ -26,6 +28,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   if (loading) {
     variantClass = 'gc-badge--loading';
     title = 'Cảnh Sát Ngữ Pháp đang soi lỗi...';
+  } else if (skipped) {
+    variantClass = 'gc-badge--skipped';
+    title = 'Cảnh Sát Ngữ Pháp: Đã bỏ qua (nội dung không phải tiếng Anh)';
   } else if (issueCount > 0) {
     variantClass = 'gc-badge--issues';
     title = `Cảnh Sát Ngữ Pháp phát hiện ${issueCount} lỗi — bấm để xem lỗi đầu tiên`;
@@ -33,7 +38,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 
   return (
     <>
-      {onRewriteClick && (
+      {onRewriteClick && !skipped && (
         <button
           type="button"
           className="gc-badge gc-badge--rewrite"
@@ -57,6 +62,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       >
         {loading ? (
           <span className="gc-spinner" />
+        ) : skipped ? (
+          <span>VI</span>
         ) : issueCount > 0 ? (
           <span>{issueCount}</span>
         ) : (

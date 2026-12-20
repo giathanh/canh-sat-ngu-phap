@@ -16,14 +16,23 @@ export type RewriteSelection =
 function pointToOffset(segments: TextSegment[], node: Node, offset: number): number {
   const point = document.createRange();
   point.setStart(node, offset);
-  let end = 0;
+  let lastEnd = 0;
   for (const seg of segments) {
     if (seg.kind !== 'text') continue;
     if (seg.node === node) return seg.start + Math.min(offset, seg.end - seg.start);
-    if (point.comparePoint(seg.node, 0) > 0) return seg.start;
-    end = seg.end;
+    const cmp = point.comparePoint(seg.node, 0);
+    if (cmp > 0) {
+      // Keep a caret at the end of a paragraph on that paragraph (don't jump over '\n'),
+      // while letting an element-level boundary targeting the next block start at it.
+      const childAtOffset = node.childNodes[offset];
+      if (lastEnd > 0 && seg.start > lastEnd && !childAtOffset?.contains(seg.node)) {
+        return lastEnd;
+      }
+      return seg.start;
+    }
+    lastEnd = seg.end;
   }
-  return end;
+  return lastEnd;
 }
 
 /** Selection inside the field as offsets in its extracted text; null when there is none. */

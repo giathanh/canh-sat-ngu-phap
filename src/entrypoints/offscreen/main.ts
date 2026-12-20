@@ -30,6 +30,16 @@ function enqueue<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// Separate queue for on-device AI so Gemini Nano sessions never overlap
+let aiQueue: Promise<unknown> = Promise.resolve();
+let latestRewriteSeq = 0;
+
+function enqueueAi<T>(fn: () => Promise<T>): Promise<T> {
+  const run = aiQueue.then(fn, fn);
+  aiQueue = run.catch(() => {});
+  return run;
+}
+
 function toHarperDialect(dialect: DialectKey): Dialect {
   switch (dialect) {
     case 'british':
@@ -160,26 +170,52 @@ async function findHiddenSpellingFixes(
   );
   if (!hasGluedWord) return fixes;
 
-  const all: Lint[] = await instance.lint(text, { language: 'plaintext', dedup: false });
-  for (const lint of all) {
-    if (lint.lint_kind() === 'Spelling') {
-      const span = lint.span();
-      const suggestions = lint.suggestions();
-      const replacement = suggestions[0]?.get_replacement_text();
-      if (
-        suggestions.length === 1 &&
-        replacement &&
-        isOneEditApart(lint.get_problem_text(), replacement)
-      ) {
-        fixes.set(`${span.start}:${span.end}`, {
-          replacement,
-          messageEn: lint.message(),
-        });
+  const all: Array<Lint | undefined> = await instance.lint(text, {
+    language: 'plaintext',
+    dedup: false,
+  });
+  try {
+    for (let i = 0; i < all.length; i++) {
+      const lint = all[i];
+      if (!lint) continue;
+      try {
+        if (lint.lint_kind() === 'Spelling') {
+          const span = lint.span();
+          const suggestions = lint.suggestions();
+          try {
+            const replacement = suggestions[0]?.get_replacement_text();
+            if (
+              suggestions.length === 1 &&
+              replacement &&
+              isOneEditApart(lint.get_problem_text(), replacement)
+            ) {
+              fixes.set(`${span.start}:${span.end}`, {
+                replacement,
+                messageEn: lint.message(),
+              });
+            }
+          } finally {
+            for (const sug of suggestions) sug.free();
+            span.free();
+          }
+        }
+      } finally {
+        lint.free();
+        all[i] = undefined;
       }
-      for (const sug of suggestions) sug.free();
-      span.free();
     }
-    lint.free();
+  } finally {
+    for (let i = 0; i < all.length; i++) {
+      const remaining = all[i];
+      if (remaining) {
+        try {
+          remaining.free();
+        } catch {
+          // Ignore cleanup errors
+        }
+        all[i] = undefined;
+      }
+    }
   }
   return fixes;
 }
@@ -232,15 +268,28 @@ async function lintText(
         const messageEn = spellingFix?.messageEn ?? lint.message();
 
         const suggestions: IssueSuggestion[] = [];
+        const seenReplacements = new Set<string>();
         if (spellingFix) {
-          suggestions.push(
-            mapSuggestion(SuggestionKind.Replace, spellingFix.replacement, problemText),
+          const mapped = mapSuggestion(
+            SuggestionKind.Replace,
+            spellingFix.replacement,
+            problemText,
           );
+          suggestions.push(mapped);
+          seenReplacements.add(`${mapped.kind}:${mapped.replacementText}`);
         }
-        for (const sug of rawSuggestions.slice(0, 5)) {
-          suggestions.push(
-            mapSuggestion(sug.kind(), sug.get_replacement_text(), problemText),
+        for (const sug of rawSuggestions) {
+          if (suggestions.length >= 5) break;
+          const mapped = mapSuggestion(
+            sug.kind(),
+            sug.get_replacement_text(),
+            problemText,
           );
+          const key = `${mapped.kind}:${mapped.replacementText}`;
+          if (!seenReplacements.has(key)) {
+            suggestions.push(mapped);
+            seenReplacements.add(key);
+          }
         }
 
         const vi = explainInVietnamese(lintKind, messageEn, problemText, suggestions);
@@ -335,19 +384,25 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'OFFSCREEN_AI_REWRITE') {
-      rewriteWithChromeAi({ text: message.text, tone: message.tone })
+      const seq = ++latestRewriteSeq;
+      enqueueAi(async () => {
+        if (seq !== latestRewriteSeq) return null;
+        return rewriteWithChromeAi({ text: message.text, tone: message.tone });
+      })
         .then((rewrite) => sendResponse({ ok: Boolean(rewrite), rewrite }))
         .catch(() => sendResponse({ ok: false, rewrite: null }));
       return true;
     }
 
     if (message.type === 'OFFSCREEN_AI_EXPLAIN') {
-      explainGrammarWithChromeAi({
-        sentenceContext: message.sentenceContext,
-        problemText: message.problemText,
-        suggestions: message.suggestions,
-        englishHint: message.englishHint,
-      })
+      enqueueAi(() =>
+        explainGrammarWithChromeAi({
+          sentenceContext: message.sentenceContext,
+          problemText: message.problemText,
+          suggestions: message.suggestions,
+          englishHint: message.englishHint,
+        }),
+      )
         .then((explanation) => {
           sendResponse({ ok: Boolean(explanation), explanation });
         })

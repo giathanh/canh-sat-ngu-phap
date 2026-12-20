@@ -7,6 +7,7 @@ Chrome Extension kiểm tra chính tả & ngữ pháp tiếng Anh **100% offline
 - **Harper (`harper.js` — Rust/WASM)**: kiểm tra chính tả & ngữ pháp tức thì ngay trong Offscreen Document
 - **CSS Custom Highlight API** + **Mirror Overlay** + **Shadow DOM UI** (`@floating-ui/dom`)
 - **Chrome Built-in AI (tùy chọn)**: nút *"AI giải thích sâu"* xuất hiện sau khi bấm *"Tải Gemini Nano"* trong popup (tải một lần, cần trống ít nhất 22 GB ổ đĩa). Gemini Nano giải thích bằng tiếng Anh, sau đó **Translator API** dịch sang tiếng Việt ngay trên máy (cần tải thêm gói tiếng Việt trong popup). Nút **✨** cạnh ô nhập viết lại câu theo giọng tự nhiên, trang trọng hoặc thân mật
+- **Tự nhận diện tiếng Việt theo từng câu** (`src/shared/language.ts`, chạy offline): câu tiếng Việt được bỏ qua, chỉ câu tiếng Anh mới bị soi lỗi
 
 ## Cài đặt & Chạy phát triển
 

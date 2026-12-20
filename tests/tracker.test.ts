@@ -62,6 +62,14 @@ describe('resolveEditableTarget', () => {
     expect(resolveEditableTarget(ta)).toBeNull();
   });
 
+  it('rejects elements with spellcheck="false"', () => {
+    const ta = document.createElement('textarea');
+    ta.setAttribute('spellcheck', 'false');
+    mockVisibleRect(ta);
+    document.body.appendChild(ta);
+    expect(resolveEditableTarget(ta)).toBeNull();
+  });
+
   it('walks up to the outermost contentEditable root', () => {
     const root = document.createElement('div');
     root.contentEditable = 'true';

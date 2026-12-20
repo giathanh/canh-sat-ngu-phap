@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ChromeAiAvailability } from '../../shared/chrome-ai';
 
 interface ModelDownloadProps {
@@ -26,12 +26,22 @@ export function ModelDownload({
   const [requested, setRequested] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const checkStatusRef = useRef(checkStatus);
+  const onStatusChangeRef = useRef(onStatusChange);
+
+  useEffect(() => {
+    checkStatusRef.current = checkStatus;
+    onStatusChangeRef.current = onStatusChange;
+  });
 
   // A download started earlier keeps running after the popup closes, so poll for completion
   useEffect(() => {
     if (status !== 'downloading') return;
     const timer = setInterval(() => {
-      checkStatus().then(onStatusChange);
+      checkStatusRef
+        .current()
+        .then((next) => onStatusChangeRef.current(next))
+        .catch(() => {});
     }, 3000);
     return () => clearInterval(timer);
   }, [status]);

@@ -37,6 +37,7 @@ export function resolveEditableTarget(node: EventTarget | null): EditableElement
 
   if (node instanceof HTMLTextAreaElement) {
     if (node.disabled || node.readOnly) return null;
+    if (node.getAttribute('spellcheck') === 'false') return null;
     if (node.closest(CODE_EDITOR_SELECTOR)) return null;
     return isVisibleEnough(node) ? node : null;
   }
@@ -45,6 +46,7 @@ export function resolveEditableTarget(node: EventTarget | null): EditableElement
     const type = (node.getAttribute('type') ?? '').toLowerCase();
     if (!ALLOWED_INPUT_TYPES.has(type)) return null;
     if (node.disabled || node.readOnly) return null;
+    if (node.getAttribute('spellcheck') === 'false') return null;
 
     const ac = (node.getAttribute('autocomplete') ?? '').toLowerCase();
     const acTokens = ac.split(/\s+/).filter(Boolean);
@@ -61,6 +63,7 @@ export function resolveEditableTarget(node: EventTarget | null): EditableElement
     while (root.parentElement && root.parentElement.isContentEditable) {
       root = root.parentElement;
     }
+    if (root.getAttribute('spellcheck') === 'false') return null;
     if (root.closest(CODE_EDITOR_SELECTOR)) return null;
     return isVisibleEnough(root) ? root : null;
   }

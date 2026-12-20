@@ -132,10 +132,8 @@ export class HighlightRenderer {
       return;
     }
     const rect = el.getBoundingClientRect();
-    this.mirrorHost.style.top = `${rect.top}px`;
-    this.mirrorHost.style.left = `${rect.left}px`;
-    this.mirrorHost.style.width = `${rect.width}px`;
-    this.mirrorHost.style.height = `${rect.height}px`;
+    const computed = window.getComputedStyle(el);
+    this.applyMirrorGeometry(el, rect, computed);
     this.mirrorContent.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
     this.refreshMirrorRects();
   }
@@ -195,6 +193,11 @@ export class HighlightRenderer {
     this.activeEditableIssues = [];
     this.clearCssHighlights();
     this.removeMirror();
+  }
+
+  destroy(): void {
+    this.clear();
+    document.getElementById(HIGHLIGHT_STYLE_ID)?.remove();
   }
 
   private clearCssHighlights(): void {
@@ -292,6 +295,63 @@ export class HighlightRenderer {
     this.mirrorContent = null;
   }
 
+  private applyMirrorGeometry(
+    el: HTMLTextAreaElement | HTMLInputElement,
+    rect: DOMRect,
+    computed: CSSStyleDeclaration,
+  ): void {
+    if (!this.mirrorHost) return;
+    let top = rect.top;
+    let left = rect.left;
+    let right = rect.right;
+    let bottom = rect.bottom;
+
+    // Clip to overflow-hidden/scroll ancestors so underlines don't float above sticky headers
+    let parent = el.parentElement;
+    while (parent && parent !== document.body && parent !== document.documentElement) {
+      const pStyle = window.getComputedStyle(parent);
+      const clipsX = /(auto|scroll|hidden|clip)/.test(pStyle.overflowX);
+      const clipsY = /(auto|scroll|hidden|clip)/.test(pStyle.overflowY);
+      if (clipsX || clipsY) {
+        const pRect = parent.getBoundingClientRect();
+        if (clipsX) {
+          left = Math.max(left, pRect.left);
+          right = Math.min(right, pRect.right);
+        }
+        if (clipsY) {
+          top = Math.max(top, pRect.top);
+          bottom = Math.min(bottom, pRect.bottom);
+        }
+      }
+      parent = parent.parentElement;
+    }
+
+    const borderL = parseFloat(computed.borderLeftWidth) || 0;
+    const borderR = parseFloat(computed.borderRightWidth) || 0;
+    const borderT = parseFloat(computed.borderTopWidth) || 0;
+    const borderB = parseFloat(computed.borderBottomWidth) || 0;
+    const paddingR = parseFloat(computed.paddingRight) || 0;
+    const paddingB = parseFloat(computed.paddingBottom) || 0;
+    const scrollbarW = Math.max(0, el.offsetWidth - el.clientWidth - borderL - borderR);
+    const scrollbarH = Math.max(0, el.offsetHeight - el.clientHeight - borderT - borderB);
+
+    this.mirrorHost.style.top = `${rect.top}px`;
+    this.mirrorHost.style.left = `${rect.left}px`;
+    this.mirrorHost.style.width = `${rect.width}px`;
+    this.mirrorHost.style.height = `${rect.height}px`;
+    this.mirrorHost.style.paddingRight = `${paddingR + scrollbarW}px`;
+    this.mirrorHost.style.paddingBottom = `${paddingB + scrollbarH}px`;
+
+    const clipTop = Math.max(0, top - rect.top);
+    const clipRight = Math.max(0, rect.right - right);
+    const clipBottom = Math.max(0, rect.bottom - bottom);
+    const clipLeft = Math.max(0, left - rect.left);
+    this.mirrorHost.style.clipPath =
+      clipTop > 0 || clipRight > 0 || clipBottom > 0 || clipLeft > 0
+        ? `inset(${clipTop}px ${clipRight}px ${clipBottom}px ${clipLeft}px)`
+        : 'none';
+  }
+
   private renderMirrorOverlay(
     el: HTMLTextAreaElement | HTMLInputElement,
     text: string,
@@ -306,14 +366,10 @@ export class HighlightRenderer {
     const computed = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
 
-    host.style.top = `${rect.top}px`;
-    host.style.left = `${rect.left}px`;
-    host.style.width = `${rect.width}px`;
-    host.style.height = `${rect.height}px`;
-
     for (const prop of MIRROR_STYLE_PROPS) {
       host.style[prop] = computed[prop];
     }
+    this.applyMirrorGeometry(el, rect, computed);
 
     const isSingleLineInput = el instanceof HTMLInputElement;
     if (isSingleLineInput) {

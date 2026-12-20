@@ -88,12 +88,18 @@ export function applyIssueSuggestion(
 
   let applied = false;
   try {
-    applied = document.execCommand('insertText', false, replacement);
+    applied =
+      suggestion.kind === 'remove'
+        ? document.execCommand('delete', false)
+        : document.execCommand('insertText', false, replacement);
   } catch {
     applied = false;
   }
 
-  if (!applied) {
+  const unchanged =
+    replacement !== actualSlice && extractDocument(el).text === text;
+
+  if (!applied || unchanged) {
     range.deleteContents();
     if (replacement.length > 0) {
       const textNode = document.createTextNode(replacement);
@@ -106,7 +112,7 @@ export function applyIssueSuggestion(
     el.dispatchEvent(
       new InputEvent('input', {
         bubbles: true,
-        inputType: 'insertText',
+        inputType: suggestion.kind === 'remove' ? 'deleteContentBackward' : 'insertText',
         data: replacement,
       }),
     );

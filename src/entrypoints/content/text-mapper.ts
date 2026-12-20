@@ -75,15 +75,20 @@ export function extractDocument(el: EditableElement): ExtractedDocument {
   };
 
   let trailingBlockBreakCount = 0;
+  const whiteSpaceCache = new Map<HTMLElement, string>();
 
   const isCollapsibleHtmlWhitespace = (textNode: Text, val: string): boolean => {
     if (!/^[\s]+$/.test(val)) return false;
     const parent = textNode.parentElement;
     if (!parent) return false;
-    const ws =
-      typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
-        ? window.getComputedStyle(parent).whiteSpace
-        : 'normal';
+    let ws = whiteSpaceCache.get(parent);
+    if (ws === undefined) {
+      ws =
+        typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+          ? window.getComputedStyle(parent).whiteSpace
+          : 'normal';
+      whiteSpaceCache.set(parent, ws);
+    }
     if (ws.startsWith('pre')) return false;
     if (val.includes('\n')) return true;
     const prev = textNode.previousSibling;

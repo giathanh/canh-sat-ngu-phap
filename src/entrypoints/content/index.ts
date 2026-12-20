@@ -26,29 +26,18 @@ import './style.css';
 const UI_HOST_TAG = 'canh-sat-ngu-phap-ui';
 const UI_HOST_TAG_UPPER = 'CANH-SAT-NGU-PHAP-UI';
 
+const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+
 function getSentenceContext(text: string, offset: number, length: number): string {
-  let start = 0;
-  if (offset > 0) {
-    const searchFrom = offset - 1;
-    const lastSep = Math.max(
-      text.lastIndexOf('.', searchFrom),
-      text.lastIndexOf('!', searchFrom),
-      text.lastIndexOf('?', searchFrom),
-      text.lastIndexOf('\n', searchFrom),
-    );
-    start = lastSep === -1 ? 0 : lastSep + 1;
+  const end = offset + length;
+  for (const { segment, index } of sentenceSegmenter.segment(text)) {
+    const segEnd = index + segment.length;
+    if (offset >= index && offset < segEnd) {
+      if (end <= segEnd) return segment.trim();
+      return text.slice(index, Math.max(segEnd, end)).trim();
+    }
   }
-
-  const candidates = [
-    text.indexOf('.', offset + length),
-    text.indexOf('!', offset + length),
-    text.indexOf('?', offset + length),
-    text.indexOf('\n', offset + length),
-  ].filter((idx) => idx !== -1);
-  const endBound =
-    candidates.length > 0 ? Math.min(...candidates) + 1 : text.length;
-
-  return text.slice(start, endBound).trim();
+  return text.slice(Math.max(0, offset - 40), Math.min(text.length, end + 40)).trim();
 }
 
 function getIgnoreKey(issue: GrammarIssue): string {
@@ -73,6 +62,7 @@ export default defineContentScript({
     let anchorRect: DOMRect | null = null;
     let rewrite: OverlayState['rewrite'] = null;
     let isLoading = false;
+    let isSkipped = false;
     let isCardPinned = false;
     let isMouseInCard = false;
 
@@ -141,6 +131,7 @@ export default defineContentScript({
         activeRect,
         issues: currentIssues,
         loading: isLoading,
+        skipped: isSkipped,
         showBadge,
         activeIssue: enabled ? activeIssue : null,
         anchorRect: enabled ? anchorRect : null,
@@ -322,6 +313,7 @@ export default defineContentScript({
       currentSegments = [];
       currentIssues = [];
       isLoading = false;
+      isSkipped = false;
       highlighter.clear();
       closeCard();
     };
@@ -334,6 +326,7 @@ export default defineContentScript({
         highlighter.clear();
         currentIssues = [];
         isLoading = false;
+        isSkipped = false;
         closeCard();
         return;
       }
@@ -345,6 +338,7 @@ export default defineContentScript({
       if (currentText.trim().length < 3) {
         currentIssues = [];
         isLoading = false;
+        isSkipped = false;
         highlighter.clear();
         closeCard();
         return;
@@ -369,6 +363,15 @@ export default defineContentScript({
 
         isLoading = false;
         if (!res || !res.ok || res.disabled) {
+          currentIssues = [];
+          isSkipped = false;
+          highlighter.clear();
+          renderUi();
+          return;
+        }
+
+        isSkipped = Boolean(res.skipped);
+        if (isSkipped) {
           currentIssues = [];
           highlighter.clear();
           renderUi();
@@ -417,8 +420,14 @@ export default defineContentScript({
       if (checkTimer !== null) {
         window.clearTimeout(checkTimer);
       }
-      isLoading = true;
-      renderUi();
+      if (currentText.trim().length >= 3) {
+        isLoading = true;
+        renderUi();
+      } else {
+        isLoading = false;
+        isSkipped = false;
+        renderUi();
+      }
       checkTimer = window.setTimeout(() => {
         checkTimer = null;
         runLintCheck(el, false);
@@ -435,6 +444,15 @@ export default defineContentScript({
           return;
         }
         highlighter.syncScroll(activeEl);
+        if (rewrite) {
+          const rect = activeEl.getBoundingClientRect();
+          const top = Math.min(window.innerHeight - 30, Math.max(6, rect.bottom - 28));
+          const left = Math.min(window.innerWidth - 36, Math.max(6, rect.right - 32));
+          rewrite = {
+            ...rewrite,
+            anchorRect: new DOMRect(Math.max(6, left - 30), top, 24, 24),
+          };
+        }
         if (activeIssue) {
           const nextAnchor = highlighter.getAnchorRectForIssue(activeIssue.id);
           if (!nextAnchor) {
@@ -503,15 +521,16 @@ export default defineContentScript({
     };
     chrome.runtime.onMessage.addListener(onRuntimeMessage);
 
-    // Track focusin across all inputs/textareas/contenteditable
+    // Track focusin across all inputs/textareas/contenteditable (including open Shadow DOM)
     ctx.addEventListener(
       document,
       'focusin',
       (e) => {
-        const target = resolveEditableTarget(e.target);
+        const path = e.composedPath();
+        const rawTarget = path[0] ?? e.target;
+        const target = resolveEditableTarget(rawTarget);
         if (!target) {
           // Do not clear if user focused inside our own shadow UI
-          const path = e.composedPath();
           const insideOurUi = path.some(
             (n) => n instanceof HTMLElement && n.tagName === UI_HOST_TAG_UPPER,
           );
@@ -526,6 +545,7 @@ export default defineContentScript({
           activeEl = target;
           resizeObserver?.observe(target);
           currentIssues = [];
+          isSkipped = false;
           closeCard();
         }
         runLintCheck(target, true);
@@ -533,37 +553,48 @@ export default defineContentScript({
       { capture: true },
     );
 
+    const handleFieldEdit = (e: Event) => {
+      if (!isEnabledForSite()) return;
+      const rawTarget = e.composedPath()[0] ?? e.target;
+      const resolved = resolveEditableTarget(rawTarget);
+      const target =
+        resolved ??
+        (rawTarget instanceof Node && activeEl && activeEl.contains(rawTarget)
+          ? activeEl
+          : null);
+      if (!target) return;
+      if (activeEl !== target) {
+        resizeObserver?.disconnect();
+        activeEl = target;
+        resizeObserver?.observe(target);
+      }
+      const extracted = extractDocument(target);
+      currentText = extracted.text;
+      currentSegments = extracted.segments;
+      // Clear stale highlights immediately while typing
+      if (currentIssues.length > 0) {
+        currentIssues = [];
+        highlighter.clear();
+        closeCard();
+      } else if (rewrite) {
+        closeCard();
+      }
+      scheduleLintCheck(target, 320);
+    };
+
     ctx.addEventListener(
       document,
       'input',
       (e) => {
-        const resolved = resolveEditableTarget(e.target);
-        const target =
-          resolved ??
-          (e.target instanceof Node && activeEl && activeEl.contains(e.target)
-            ? activeEl
-            : null);
-        if (!target) return;
-        if (activeEl !== target) {
-          resizeObserver?.disconnect();
-          activeEl = target;
-          resizeObserver?.observe(target);
-        }
-        const extracted = extractDocument(target);
-        currentText = extracted.text;
-        currentSegments = extracted.segments;
-        // Clear stale highlights immediately while typing
-        if (currentIssues.length > 0) {
-          currentIssues = [];
-          highlighter.clear();
-          closeCard();
-        } else if (rewrite) {
-          closeCard();
-        }
-        scheduleLintCheck(target, 320);
+        if ((e as InputEvent).isComposing) return;
+        handleFieldEdit(e);
       },
       { capture: true },
     );
+
+    ctx.addEventListener(document, 'compositionend', handleFieldEdit, {
+      capture: true,
+    });
 
     // Hit-test hover over highlighted error ranges
     let lastMoveCheck = 0;
@@ -652,7 +683,7 @@ export default defineContentScript({
       if (rafLayoutId !== null) window.cancelAnimationFrame(rafLayoutId);
       resizeObserver?.disconnect();
       chrome.runtime.onMessage.removeListener(onRuntimeMessage);
-      highlighter.clear();
+      highlighter.destroy();
     });
   },
 });

@@ -71,5 +71,8 @@ describe('getSelectionOffsets', () => {
     expect(select(bold.firstChild!, 0, bold.firstChild!, 3)).toBe('two');
     // Element-level boundaries, as produced by triple-click or select-all
     expect(select(el, 1, el, 2)).toBe('three');
+    // Caret at end of first paragraph should stay on the first paragraph, not jump over '\n'
+    const firstP = el.querySelector('p')!;
+    expect(select(firstP, firstP.childNodes.length, firstP, firstP.childNodes.length)).toBe('');
   });
 });

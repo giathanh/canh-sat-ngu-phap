@@ -10,6 +10,7 @@ export interface OverlayState {
   activeRect: DOMRect | null;
   issues: GrammarIssue[];
   loading: boolean;
+  skipped: boolean;
   showBadge: boolean;
   activeIssue: GrammarIssue | null;
   anchorRect: DOMRect | null;
@@ -51,6 +52,7 @@ export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
           rect={state.activeRect}
           issueCount={state.issues.length}
           loading={state.loading}
+          skipped={state.skipped}
           onClick={onBadgeClick}
           onRewriteClick={
             state.chromeAiStatus === 'available' ? onRewriteClick : undefined
