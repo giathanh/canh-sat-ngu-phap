@@ -46,8 +46,9 @@ export const WordDetails: React.FC<WordDetailsProps> = ({ result, hideTitle = fa
 
   const pronunciations: { accent: EnglishAccent; label: string; ipa?: string }[] = [
     { accent: 'en-US', label: 'Mỹ', ipa: entry.ipaUs },
+    // Few entries have a UK transcription, but the device voice can read any word
+    { accent: 'en-GB', label: 'Anh', ipa: entry.ipaUk },
   ];
-  if (entry.ipaUk) pronunciations.push({ accent: 'en-GB', label: 'Anh', ipa: entry.ipaUk });
 
   const hiddenSenses = entry.meanings.reduce(
     (sum, m) => sum + Math.max(0, m.senses.length - COLLAPSED_SENSES),
