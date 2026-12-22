@@ -9,7 +9,7 @@ _Last updated: 2026-12-20_
 ## Data Collection & Processing
 
 - **No remote servers / No data transmission:** All text analysis runs 100% locally inside your browser using the bundled `harper.js` WebAssembly engine (in an offscreen document) and, optionally, Chrome's built-in on-device AI (Gemini Nano and the Translator API) when enabled by you. The extension does not send, upload, or share any text you type to external servers.
-- **Word lookup:** When you select a word, it is looked up in a dictionary bundled with the extension. Pronunciation uses only voices installed on your device. Neither the word nor the surrounding text leaves your browser.
+- **Word lookup:** When you select a word and press the lookup shortcut, it is looked up in a dictionary bundled with the extension. Pronunciation uses only voices installed on your device. Neither the word nor the surrounding text leaves your browser.
 - **No tracking or analytics:** The extension does not collect browsing history, personal information, telemetry, or analytics.
 - **Local settings storage:** User preferences (extension enabled/disabled state, disabled domains, preferred English dialect, Vietnamese explanation toggle, word lookup toggle, personal dictionary words, and ignored issue hashes) and the words you choose to save for review are stored locally in your browser via `chrome.storage.local` and never leave your device.
 
@@ -29,6 +29,6 @@ If you have questions about this Privacy Policy, please open an issue in the pro
 # Chính sách Quyền riêng tư — Cảnh Sát Ngữ Pháp
 
 - **Xử lý 100% cục bộ (Offline):** Toàn bộ quá trình kiểm tra chính tả và ngữ pháp chạy trực tiếp trên trình duyệt thông qua WebAssembly (`harper.js`) và tùy chọn AI tích hợp sẵn trên thiết bị (Chrome Built-in AI gồm Gemini Nano và Translator API). Extension **không gửi** nội dung bạn gõ ra bất kỳ máy chủ bên ngoài nào.
-- **Tra từ:** Từ hoặc cụm từ bạn bôi đen được tra trong từ điển đóng gói sẵn, cụm từ chưa có thì được dịch bằng Translator API chạy trên máy; phát âm chỉ dùng giọng đọc cài trên máy. Từ đó và đoạn văn xung quanh không rời khỏi trình duyệt.
+- **Tra từ:** Khi bạn bôi đen từ hoặc cụm từ rồi nhấn phím tắt tra từ, nó được tra trong từ điển đóng gói sẵn, cụm từ chưa có thì được dịch bằng Translator API chạy trên máy; phát âm chỉ dùng giọng đọc cài trên máy. Từ đó và đoạn văn xung quanh không rời khỏi trình duyệt.
 - **Không thu thập dữ liệu:** Không theo dõi lịch sử duyệt web, không thu thập dữ liệu cá nhân hay phân tích hành vi.
 - **Lưu trữ cục bộ:** Cài đặt, từ điển cá nhân, từ vựng đã lưu và danh sách lỗi đã bỏ qua chỉ được lưu trên máy của bạn qua `chrome.storage.local`.

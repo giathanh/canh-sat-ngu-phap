@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { getSelectedWord, pickWord } from '../src/entrypoints/content/word-selection';
+import { findSelectedWord, pickWord, trackPointer } from '../src/entrypoints/content/word-selection';
 
 const pick = (text: string, selected: string) => {
   const start = text.indexOf(selected);
@@ -20,7 +20,7 @@ describe('pickWord', () => {
     ['She met the deadline.', ' ', null],
     ['Set sha256 here', 'sha', null],
   ])('in %j, %j gives %j', (text, selected, expected) => {
-    expect(pick(text, selected)?.word ?? null).toBe(expected);
+    expect(pick(text, selected)).toBe(expected);
   });
 
   it('skips Vietnamese words but keeps English ones in Vietnamese sentences', () => {
@@ -28,16 +28,16 @@ describe('pickWord', () => {
     expect(pick(text, 'con')).toBeNull();
     expect(pick(text, 'báo')).toBeNull();
     expect(pick(text, 'báo cáo')).toBeNull();
-    expect(pick('Tuần sau chúng tôi sẽ set up hệ thống mới.', 'set up')?.word).toBe('set up');
-    expect(pick(text, 'deadline')).toEqual({ word: 'deadline', inVietnameseText: true });
+    expect(pick('Tuần sau chúng tôi sẽ set up hệ thống mới.', 'set up')).toBe('set up');
+    expect(pick(text, 'deadline')).toBe('deadline');
   });
 
   it('keeps syllable-like English words in English sentences', () => {
-    expect(pick('The pros and con of it', 'con')?.word).toBe('con');
+    expect(pick('The pros and con of it', 'con')).toBe('con');
   });
 });
 
-describe('getSelectedWord', () => {
+describe('findSelectedWord', () => {
   beforeAll(() => {
     // jsdom has no layout
     Range.prototype.getBoundingClientRect = () => new DOMRect(10, 20, 30, 10);
@@ -59,7 +59,7 @@ describe('getSelectedWord', () => {
   const selectText = (node: Text, word: string) => {
     const start = node.data.indexOf(word);
     window.getSelection()?.setBaseAndExtent(node, start, node, start + word.length);
-    return getSelectedWord({ target: node.parentElement, clientX: 5, clientY: 50 });
+    return findSelectedWord(trackPointer({ target: node.parentElement, clientX: 5, clientY: 50 }));
   };
 
   it('reads a word split across inline elements', () => {
@@ -67,7 +67,7 @@ describe('getSelectedWord', () => {
     const bold = document.querySelector('b')?.firstChild as Text;
     const rest = document.querySelector('p')?.lastChild as Text;
     window.getSelection()?.setBaseAndExtent(bold, 0, rest, 'itious'.length);
-    const result = getSelectedWord({ target: rest.parentElement, clientX: 0, clientY: 0 });
+    const result = findSelectedWord(trackPointer({ target: rest.parentElement, clientX: 0, clientY: 0 }));
     expect(result?.word).toBe('ambitious');
     expect(result?.getAnchorRect()).toMatchObject({ x: 10, y: 20 });
   });
@@ -83,13 +83,39 @@ describe('getSelectedWord', () => {
     document.body.innerHTML =
       '<textarea>an ambitious plan</textarea><input type="password" value="ambitious">';
     const textarea = document.querySelector('textarea')!;
+    textarea.focus();
     textarea.setSelectionRange(3, 12);
-    const result = getSelectedWord({ target: textarea, clientX: 5, clientY: 50 });
+    const result = findSelectedWord(trackPointer({ target: textarea, clientX: 5, clientY: 50 }));
     expect(result?.word).toBe('ambitious');
-    expect(result?.anchorRect).toMatchObject({ x: 5, y: 40 });
+    expect(result?.anchorRect).toMatchObject({ x: 5, y: 30 });
     const password = document.querySelector('input')!;
+    password.focus();
     password.setSelectionRange(0, 9);
-    expect(getSelectedWord({ target: password, clientX: 5, clientY: 50 })).toBeNull();
+    expect(findSelectedWord(trackPointer({ target: password, clientX: 5, clientY: 50 }))).toBeNull();
+  });
+
+  it('finds text selected with the keyboard, without a mouse position', () => {
+    document.body.innerHTML = '<p>an ambitious plan</p><textarea>a strict deadline</textarea>';
+    const text = document.querySelector('p')?.firstChild as Text;
+    window.getSelection()?.setBaseAndExtent(text, 3, text, 12);
+    expect(findSelectedWord(null)?.word).toBe('ambitious');
+    const textarea = document.querySelector('textarea')!;
+    textarea.focus();
+    textarea.setSelectionRange(9, 17);
+    const result = findSelectedWord(null);
+    expect(result?.word).toBe('deadline');
+    expect(result?.anchorRect).toMatchObject({ x: 0, y: 0, width: 200, height: 40 });
+  });
+
+  it('ignores a selection left in a field that lost focus', () => {
+    document.body.innerHTML = '<textarea>an ambitious plan</textarea>';
+    const textarea = document.querySelector('textarea')!;
+    textarea.focus();
+    textarea.setSelectionRange(3, 12);
+    const pointer = trackPointer({ target: textarea, clientX: 5, clientY: 20 });
+    textarea.blur();
+    window.getSelection()?.removeAllRanges();
+    expect(findSelectedWord(pointer)).toBeNull();
   });
 
   describe('anchor inside a textarea', () => {
@@ -98,8 +124,9 @@ describe('getSelectedWord', () => {
       const textarea = document.querySelector('textarea')!;
       let box = new DOMRect(100, 200, 300, 80);
       textarea.getBoundingClientRect = () => box;
-      textarea.setSelectionRange(3, 12);
-      const selected = getSelectedWord({ target: textarea, clientX: 150, clientY: 240 })!;
+      textarea.focus();
+    textarea.setSelectionRange(3, 12);
+      const selected = findSelectedWord(trackPointer({ target: textarea, clientX: 150, clientY: 240 }))!;
       return { textarea, selected, moveTo: (next: DOMRect) => (box = next) };
     };
 

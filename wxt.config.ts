@@ -1,5 +1,6 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
+import { LOOKUP_COMMAND } from './src/shared/types';
 
 export default defineConfig({
   srcDir: 'src',
@@ -29,6 +30,13 @@ export default defineConfig({
         32: 'icons/icon-32.png',
         48: 'icons/icon-48.png',
         128: 'icons/icon-128.png',
+      },
+    },
+    commands: {
+      // Default only; users can change it at chrome://extensions/shortcuts
+      [LOOKUP_COMMAND]: {
+        suggested_key: { default: 'Alt+L' },
+        description: 'Tra nghĩa từ tiếng Anh đang bôi đen',
       },
     },
     permissions: ['storage', 'offscreen', 'activeTab'],
