@@ -8,6 +8,7 @@ import {
 } from '../../shared/chrome-ai';
 import {
   DEFAULT_SETTINGS,
+  LOOKUP_COMMAND,
   type DialectKey,
   type EngineStatus,
   type ExtensionSettings,
@@ -31,6 +32,8 @@ export default function App() {
   const [newWord, setNewWord] = useState('');
   const [showDict, setShowDict] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  /** null while loading; empty when no key is assigned. */
+  const [lookupShortcut, setLookupShortcut] = useState<string | null>(null);
   const [translatorStatus, setTranslatorStatus] =
     useState<ChromeAiAvailability | null>(null);
 
@@ -67,6 +70,13 @@ export default function App() {
       .catch(() => {});
 
     getTranslatorAvailability().then(setTranslatorStatus);
+
+    chrome.commands
+      .getAll()
+      .then((commands) =>
+        setLookupShortcut(commands.find((c) => c.name === LOOKUP_COMMAND)?.shortcut ?? ''),
+      )
+      .catch(() => {});
   }, []);
 
   const updateSettings = async (patch: Partial<ExtensionSettings>) => {
@@ -247,7 +257,7 @@ export default function App() {
 
         <label className="flex items-center justify-between cursor-pointer">
           <span className="text-xs font-medium text-slate-700">
-            Tra từ khi bôi đen
+            Tra từ bôi đen bằng phím tắt
           </span>
           <input
             type="checkbox"
@@ -256,6 +266,31 @@ export default function App() {
             className="h-4 w-4 accent-emerald-600 rounded"
           />
         </label>
+
+        {settings.lookupOnSelect && lookupShortcut !== null && (
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>
+              {lookupShortcut ? (
+                <>
+                  Bôi đen từ rồi nhấn{' '}
+                  <kbd className="px-1 rounded border border-slate-300 bg-slate-50 font-semibold text-slate-700">
+                    {lookupShortcut}
+                  </kbd>
+                </>
+              ) : (
+                'Chưa gán phím tắt'
+              )}
+            </span>
+            <button
+              type="button"
+              // Chrome only lets users change extension shortcuts on its own page
+              onClick={() => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })}
+              className="shrink-0 font-medium text-emerald-700 hover:underline cursor-pointer"
+            >
+              {lookupShortcut ? 'Đổi phím' : 'Gán phím'}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1.5">

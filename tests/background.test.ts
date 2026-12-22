@@ -17,6 +17,8 @@ const DICTIONARY: Record<string, unknown> = {
 type Reply = (res: unknown) => void;
 let onMessage: (message: RuntimeMessage, sender: unknown, reply: Reply) => boolean;
 let onInstalled: () => void;
+let onCommand: (command: string, tab?: { id?: number }) => void;
+const sendToTab = vi.fn(async () => {});
 let storage: Record<string, unknown>;
 let hasOffscreen: boolean;
 const createDocument = vi.fn(async () => {
@@ -31,6 +33,7 @@ beforeEach(async () => {
   hasOffscreen = false;
   createDocument.mockClear();
   offscreen.mockReset();
+  sendToTab.mockClear();
   vi.stubGlobal('defineBackground', (main: () => void) => main);
   vi.stubGlobal(
     'fetch',
@@ -48,6 +51,8 @@ beforeEach(async () => {
       onInstalled: { addListener: (fn: typeof onInstalled) => (onInstalled = fn) },
       onMessage: { addListener: (fn: typeof onMessage) => (onMessage = fn) },
     },
+    commands: { onCommand: { addListener: (fn: typeof onCommand) => (onCommand = fn) } },
+    tabs: { sendMessage: sendToTab },
     offscreen: { Reason: { DOM_PARSER: 'DOM_PARSER' }, createDocument },
     storage: {
       local: {
@@ -70,6 +75,19 @@ const send = <T>(message: RuntimeMessage, sender: object = { documentId: 'page' 
 const translate = (...sentences: string[]) =>
   send<TranslateSentencesResponse>({ type: 'TRANSLATE_SENTENCES', sentences });
 const savedWords = () => storage[VOCABULARY_KEY] as SavedWord[];
+
+describe('lookup shortcut', () => {
+  it('asks the current tab to look up its selection', () => {
+    onCommand('lookup-selection', { id: 7 });
+    expect(sendToTab).toHaveBeenCalledExactlyOnceWith(7, { type: 'LOOKUP_SELECTION' });
+  });
+
+  it('ignores other commands and windows without a tab', () => {
+    onCommand('something-else', { id: 7 });
+    onCommand('lookup-selection');
+    expect(sendToTab).not.toHaveBeenCalled();
+  });
+});
 
 describe('TRANSLATE_SENTENCES', () => {
   const answer = (status = 'available') =>

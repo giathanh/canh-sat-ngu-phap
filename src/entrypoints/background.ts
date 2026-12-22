@@ -14,6 +14,7 @@ import {
 } from '../shared/language';
 import {
   DEFAULT_SETTINGS,
+  LOOKUP_COMMAND,
   type CheckTextResponse,
   type EngineStatus,
   type ExtensionSettings,
@@ -366,6 +367,14 @@ async function getEngineStatus(): Promise<EngineStatus> {
 export default defineBackground(() => {
   chrome.runtime.onInstalled.addListener(() => {
     refreshSavedWords().catch(() => {});
+  });
+
+  chrome.commands.onCommand.addListener((command, tab) => {
+    if (command !== LOOKUP_COMMAND || tab?.id === undefined) return;
+    chrome.tabs
+      .sendMessage(tab.id, { type: 'LOOKUP_SELECTION' } satisfies RuntimeMessage)
+      // Pages like chrome:// have no content script
+      .catch(() => {});
   });
 
   chrome.runtime.onMessage.addListener(

@@ -18,9 +18,6 @@ export interface SelectedWord {
   anchorRect: DOMRect;
   /** Where the selected text is now; null once it is gone or scrolled out of view. */
   getAnchorRect: () => DOMRect | null;
-  inVietnameseText: boolean;
-  /** Selected inside an input, textarea or rich text editor. */
-  isEditable: boolean;
 }
 
 const BLOCK_SELECTOR =
@@ -31,11 +28,7 @@ const MAX_CONTEXT_LENGTH = 20_000;
  * The English word or short phrase covered by text[start, end), widened to whole words so that a
  * slightly short drag over "languag" still finds "language".
  */
-export function pickWord(
-  text: string,
-  start: number,
-  end: number,
-): { word: string; inVietnameseText: boolean } | null {
+export function pickWord(text: string, start: number, end: number): string | null {
   const selected = text.slice(start, end);
   const trimmed = selected.trim();
   if (!trimmed) return null;
@@ -53,7 +46,7 @@ export function pickWord(
   // "con" or "hai" in a Vietnamese sentence is Vietnamese; "deadline" is worth looking up
   // ("set up" is spelled like two syllables too, but Vietnamese phrases are not in the dictionary)
   if (inVietnameseText && !isPhrase(word) && looksLikeVietnameseSyllable(word)) return null;
-  return { word, inVietnameseText };
+  return word;
 }
 
 function getSelectionIn(node: Node): Selection | null {
@@ -120,24 +113,49 @@ function trackRange(range: Range): () => DOMRect | null {
   };
 }
 
-/** The English word or phrase the user just selected, or null when there is nothing to look up. */
-export function getSelectedWord(point: SelectionPoint): SelectedWord | null {
+/** A mouse release, followed while the page and its fields scroll. */
+export interface TrackedPointer {
+  target: EventTarget | null;
+  getRect: () => DOMRect | null;
+}
+
+export function trackPointer(point: SelectionPoint): TrackedPointer {
   const { target } = point;
-  if (!(target instanceof Node)) return null;
+  const isField = target instanceof HTMLElement && isTextInputElement(target);
+  return { target, getRect: isField ? trackPointInField(target, point) : () => null };
+}
 
-  if (target instanceof HTMLElement && isTextInputElement(target)) {
-    // Also rules out password, card number and code fields
-    if (!resolveEditableTarget(target)) return null;
-    const { selectionStart, selectionEnd, value } = target;
-    if (selectionStart === null || selectionEnd === null) return null;
-    const picked = pickWord(value, selectionStart, selectionEnd);
-    if (!picked) return null;
-    const anchorRect = new DOMRect(point.clientX, point.clientY - 10, 1, 20);
-    const getAnchorRect = trackPointInField(target, point);
-    return { ...picked, anchorRect, getAnchorRect, isEditable: true };
-  }
+function getFocusedElement(): Element | null {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  return focused;
+}
 
-  const selection = getSelectionIn(target);
+function getWordInField(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  pointer: TrackedPointer | null,
+): SelectedWord | null {
+  // Also rules out password, card number and code fields
+  if (!resolveEditableTarget(field)) return null;
+  const { selectionStart, selectionEnd, value } = field;
+  if (selectionStart === null || selectionEnd === null) return null;
+  const word = pickWord(value, selectionStart, selectionEnd);
+  if (!word) return null;
+
+  const pointerRect = pointer?.target === field ? pointer.getRect() : null;
+  if (pointer && pointerRect) return { word, anchorRect: pointerRect, getAnchorRect: pointer.getRect };
+  // Selected with the keyboard, or the mouse position is scrolled away: use the field itself
+  const getAnchorRect = () => {
+    const box = field.getBoundingClientRect();
+    const isVisible = box.width > 0 && box.bottom > 0 && box.top < window.innerHeight;
+    return field.isConnected && isVisible ? box : null;
+  };
+  const anchorRect = getAnchorRect();
+  return anchorRect && { word, anchorRect, getAnchorRect };
+}
+
+function getWordInPage(node: Node): SelectedWord | null {
+  const selection = getSelectionIn(node);
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0).cloneRange();
   const container =
@@ -149,10 +167,28 @@ export function getSelectedWord(point: SelectionPoint): SelectedWord | null {
   const selected = range.toString();
   if (selected.length > 100) return null;
   const { text, start } = getRangeContext(range);
-  const picked = pickWord(text, start, start + selected.length);
-  if (!picked) return null;
-  const anchorRect = range.getBoundingClientRect();
-  if (anchorRect.width === 0) return null;
-  const isEditable = resolveEditableTarget(container) !== null;
-  return { ...picked, anchorRect, getAnchorRect: trackRange(range), isEditable };
+  const word = pickWord(text, start, start + selected.length);
+  if (!word) return null;
+  const getAnchorRect = trackRange(range);
+  const anchorRect = getAnchorRect();
+  return anchorRect && { word, anchorRect, getAnchorRect };
+}
+
+/**
+ * The English word or phrase selected right now, or null when there is nothing to look up.
+ * `pointer` is the last mouse release: it places the card in fields and finds the shadow tree
+ * that holds the selection.
+ */
+export function findSelectedWord(pointer: TrackedPointer | null): SelectedWord | null {
+  const focused = getFocusedElement();
+  if (focused instanceof HTMLElement && isTextInputElement(focused)) {
+    return getWordInField(focused, pointer);
+  }
+  const target = pointer?.target;
+  const nodes = [focused, target instanceof Node && target.isConnected ? target : null, document];
+  for (const node of nodes) {
+    const found = node && getWordInPage(node);
+    if (found) return found;
+  }
+  return null;
 }

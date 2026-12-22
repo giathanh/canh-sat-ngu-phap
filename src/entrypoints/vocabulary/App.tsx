@@ -103,7 +103,7 @@ export default function App() {
             <img src={pandaUrl} alt="" width={180} height={181} />
             <div className="empty-card">
               <h2>Rừng trúc còn trống</h2>
-              <p>Bôi đen một từ tiếng Anh trên trang web bất kỳ rồi bấm “Lưu từ”.</p>
+              <p>Bôi đen một từ tiếng Anh trên trang web bất kỳ, nhấn phím tắt tra từ rồi bấm “Lưu từ”.</p>
             </div>
           </div>
         )}

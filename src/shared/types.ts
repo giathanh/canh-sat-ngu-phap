@@ -45,7 +45,7 @@ export interface ExtensionSettings {
   disabledDomains: string[];
   dialect: DialectKey;
   vietnameseExplanation: boolean;
-  /** Show the dictionary card when a word is selected on a page. */
+  /** Let the keyboard shortcut show the dictionary card for the word selected on a page. */
   lookupOnSelect: boolean;
   userDictionary: string[];
   ignoredHashes: string[];
@@ -60,6 +60,9 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   userDictionary: [],
   ignoredHashes: [],
 };
+
+/** Name of the manifest command whose shortcut looks up the selected word. */
+export const LOOKUP_COMMAND = 'lookup-selection';
 
 export interface EngineStatus {
   harperReady: boolean;
@@ -111,6 +114,10 @@ export type RuntimeMessage =
   | {
       type: 'LOOKUP_WORD';
       word: string;
+    }
+  | {
+      /** Sent to the page when the user presses the lookup shortcut. */
+      type: 'LOOKUP_SELECTION';
     }
   | {
       type: 'TRANSLATE_SENTENCES';

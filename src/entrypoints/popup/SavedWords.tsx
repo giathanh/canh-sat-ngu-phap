@@ -42,7 +42,7 @@ export function SavedWords() {
 
       {show && words && count === 0 && (
         <p className="text-[11px] text-slate-500">
-          Chưa có từ nào. Hãy bôi đen một từ tiếng Anh trên trang web rồi bấm “Lưu từ”.
+          Chưa có từ nào. Hãy bôi đen một từ tiếng Anh trên trang web, nhấn phím tắt tra từ rồi bấm “Lưu từ”.
         </p>
       )}
 

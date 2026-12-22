@@ -25,7 +25,7 @@ import {
 import { extractDocument, type TextSegment } from './text-mapper';
 import { resolveEditableTarget, type EditableElement } from './tracker';
 import { ContentOverlayApp, type OverlayState } from './ui/ContentOverlayApp';
-import { getSelectedWord, type SelectionPoint } from './word-selection';
+import { findSelectedWord, trackPointer, type TrackedPointer } from './word-selection';
 import './style.css';
 
 const UI_HOST_TAG = 'canh-sat-ngu-phap-ui';
@@ -56,7 +56,8 @@ export default defineContentScript({
     /** Where the looked-up text is now; null when it can no longer be seen. */
     let getLookupAnchor: (() => DOMRect | null) | null = null;
     let lookupSeq = 0;
-    let selectionChanged = false;
+    /** Where the mouse was last released, which is usually where the selected text is. */
+    let lastPointer: TrackedPointer | null = null;
     let isLoading = false;
     let isSkipped = false;
     let isCardPinned = false;
@@ -195,12 +196,17 @@ export default defineContentScript({
       }
     };
 
-    const openLookup = async (point: SelectionPoint) => {
-      // A grammar card for the same word takes priority
-      if (!settings.lookupOnSelect || !isEnabledForSite() || activeIssue || rewrite) return;
-      const selected = getSelectedWord(point);
+    const openLookup = async () => {
+      if (!settings.lookupOnSelect || !isEnabledForSite()) return;
+      const selected = findSelectedWord(lastPointer);
       if (!selected) return;
 
+      // Selecting a misspelled word opens its grammar card, but the shortcut asks for the meaning
+      if (hoverOpenTimer !== null) {
+        window.clearTimeout(hoverOpenTimer);
+        hoverOpenTimer = null;
+      }
+      closeCard();
       const seq = ++lookupSeq;
       let res: LookupWordResponse | undefined;
       try {
@@ -212,17 +218,12 @@ export default defineContentScript({
         // Service worker unreachable, e.g. right after an extension update
       }
       if (seq !== lookupSeq || activeIssue || rewrite || !res?.ok) return;
-      // Stay quiet about unknown words in Vietnamese text and in fields, where
-      // the grammar checker already points out misspellings
-      if (!res.result && (selected.inVietnameseText || selected.isEditable)) return;
 
       let translation: string | null = null;
       let canDownloadTranslator = false;
       if (!res.result && isPhrase(selected.word)) {
         ({ translation, canDownloadTranslator } = await translatePhrase(selected.word));
         if (seq !== lookupSeq || activeIssue || rewrite) return;
-        // Longer selections are more likely meant for copying
-        if (!translation && selected.word.split(' ').length > 3) return;
       }
 
       getLookupAnchor = selected.getAnchorRect;
@@ -598,6 +599,8 @@ export default defineContentScript({
         }
         if (!settings.lookupOnSelect) closeLookup();
         if (activeEl) runLintCheck(activeEl, true);
+      } else if (msg.type === 'LOOKUP_SELECTION') {
+        void openLookup();
       }
     };
     chrome.runtime.onMessage.addListener(onRuntimeMessage);
@@ -739,20 +742,15 @@ export default defineContentScript({
       { capture: true },
     );
 
-    // Dictionary card for a word selected anywhere on the page
+    // The dictionary card opens with the shortcut (LOOKUP_SELECTION); the mouse only places it
     const isInsideOurUi = (e: Event) =>
       e.composedPath().some((n) => n instanceof HTMLElement && n.tagName === UI_HOST_TAG_UPPER);
-
-    ctx.addEventListener(document, 'selectionchange', () => {
-      selectionChanged = true;
-    });
 
     ctx.addEventListener(
       document,
       'mousedown',
       (e) => {
         if (isInsideOurUi(e)) return;
-        selectionChanged = false;
         closeLookup();
       },
       { capture: true },
@@ -765,11 +763,7 @@ export default defineContentScript({
         if (!(e instanceof MouseEvent) || e.button !== 0 || isInsideOurUi(e)) return;
         // The event path is gone once dispatch ends, so keep the innermost target
         const target = e.composedPath()[0] ?? null;
-        const point = { target, clientX: e.clientX, clientY: e.clientY };
-        // Wait for the click to settle: clicking inside a selection clears it after mouseup
-        ctx.setTimeout(() => {
-          if (selectionChanged) void openLookup(point);
-        }, 10);
+        lastPointer = trackPointer({ target, clientX: e.clientX, clientY: e.clientY });
       },
       { capture: true },
     );
