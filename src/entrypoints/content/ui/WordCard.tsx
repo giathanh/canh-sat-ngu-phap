@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { isPhrase, type DictionaryResult } from '../../../shared/dictionary';
+import type { SourceSentence } from '../../../shared/source-sentence';
 import type { RuntimeMessage, SavedWordsResponse } from '../../../shared/types';
 import { WordDetails } from '../../../shared/ui/WordDetails';
 
 interface WordCardProps {
   word: string;
+  /** Sentence around the word, saved along with it. */
+  source?: SourceSentence;
   /** null when the dictionary does not have the word. */
   result: DictionaryResult | null;
   /** On-device machine translation of a phrase the dictionary does not have. */
@@ -19,6 +22,7 @@ interface WordCardProps {
 
 export const WordCard: React.FC<WordCardProps> = ({
   word,
+  source,
   result,
   translation,
   canDownloadTranslator,
@@ -53,10 +57,11 @@ export const WordCard: React.FC<WordCardProps> = ({
     setSaving(true);
     setSaveFailed(false);
     try {
-      const res = (await chrome.runtime.sendMessage({
-        type: saved ? 'REMOVE_SAVED_WORD' : 'SAVE_WORD',
-        word: result.entry.word,
-      } satisfies RuntimeMessage)) as SavedWordsResponse | undefined;
+      const { word: baseWord } = result.entry;
+      const message: RuntimeMessage = saved
+        ? { type: 'REMOVE_SAVED_WORD', word: baseWord }
+        : { type: 'SAVE_WORD', word: baseWord, source };
+      const res = (await chrome.runtime.sendMessage(message)) as SavedWordsResponse | undefined;
       if (res?.ok) setSaved(!saved);
       else setSaveFailed(true);
     } catch {
@@ -128,7 +133,7 @@ export const WordCard: React.FC<WordCardProps> = ({
             {saved ? '★ Đã lưu (bấm để bỏ)' : '☆ Lưu từ'}
           </button>
           <span className="gc-explanation-en" role="status">
-            {saveFailed ? 'Không lưu được. Hãy thử lại.' : saved ? 'Xem lại trong popup' : ''}
+            {saveFailed ? 'Không lưu được. Hãy thử lại.' : saved ? 'Ôn lại bằng flashcard trong popup' : ''}
           </span>
         </div>
       )}

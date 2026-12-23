@@ -4,6 +4,7 @@ import {
   isVietnameseSentence,
   looksLikeVietnameseSyllable,
 } from '../../shared/language';
+import { getSourceSentence, type SourceSentence } from '../../shared/source-sentence';
 import { CODE_EDITOR_SELECTOR, isTextInputElement, resolveEditableTarget } from './tracker';
 
 /** Where the mouse was released after selecting text. */
@@ -15,6 +16,8 @@ export interface SelectionPoint {
 
 export interface SelectedWord {
   word: string;
+  /** Only for text being read: what the user types themselves is not kept. */
+  source?: SourceSentence;
   anchorRect: DOMRect;
   /** Where the selected text is now; null once it is gone or scrolled out of view. */
   getAnchorRect: () => DOMRect | null;
@@ -29,6 +32,15 @@ const MAX_CONTEXT_LENGTH = 20_000;
  * slightly short drag over "languag" still finds "language".
  */
 export function pickWord(text: string, start: number, end: number): string | null {
+  return pickWordRange(text, start, end)?.word ?? null;
+}
+
+/** Same as pickWord, with the place of the word in the text. */
+function pickWordRange(
+  text: string,
+  start: number,
+  end: number,
+): { word: string; from: number; to: number } | null {
   const selected = text.slice(start, end);
   const trimmed = selected.trim();
   if (!trimmed) return null;
@@ -46,7 +58,7 @@ export function pickWord(text: string, start: number, end: number): string | nul
   // "con" or "hai" in a Vietnamese sentence is Vietnamese; "deadline" is worth looking up
   // ("set up" is spelled like two syllables too, but Vietnamese phrases are not in the dictionary)
   if (inVietnameseText && !isPhrase(word) && looksLikeVietnameseSyllable(word)) return null;
-  return word;
+  return { word, from, to };
 }
 
 function getSelectionIn(node: Node): Selection | null {
@@ -167,11 +179,13 @@ function getWordInPage(node: Node): SelectedWord | null {
   const selected = range.toString();
   if (selected.length > 100) return null;
   const { text, start } = getRangeContext(range);
-  const word = pickWord(text, start, start + selected.length);
-  if (!word) return null;
+  const picked = pickWordRange(text, start, start + selected.length);
+  if (!picked) return null;
+  const isEditable = container instanceof HTMLElement && container.isContentEditable;
+  const source = isEditable ? undefined : getSourceSentence(text, picked.from, picked.to);
   const getAnchorRect = trackRange(range);
   const anchorRect = getAnchorRect();
-  return anchorRect && { word, anchorRect, getAnchorRect };
+  return anchorRect && { word: picked.word, source, anchorRect, getAnchorRect };
 }
 
 /**

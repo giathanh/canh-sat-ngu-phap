@@ -1,5 +1,6 @@
 import type { ChromeAiAvailability, RewriteTone } from './chrome-ai';
 import type { DictionaryResult } from './dictionary';
+import type { SourceSentence } from './source-sentence';
 import type { SavedWord } from './vocabulary';
 
 export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style';
@@ -135,6 +136,13 @@ export type RuntimeMessage =
   | {
       type: 'SAVE_WORD';
       word: string;
+      source?: SourceSentence;
+    }
+  | {
+      /** Answer to a flashcard. */
+      type: 'REVIEW_WORD';
+      word: string;
+      remembered: boolean;
     }
   | {
       type: 'REMOVE_SAVED_WORD';

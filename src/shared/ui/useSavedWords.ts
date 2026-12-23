@@ -8,18 +8,20 @@ export function useSavedWords() {
   const [words, setWords] = useState<SavedWord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const send = useCallback(async (message: RuntimeMessage, failure: string) => {
+  /** Resolves to false, after showing the failure, when the list could not be read or changed. */
+  const send = useCallback(async (message: RuntimeMessage, failure: string): Promise<boolean> => {
     try {
       const res = (await chrome.runtime.sendMessage(message)) as SavedWordsResponse | undefined;
       if (res?.ok && res.words) {
         setWords(res.words);
         setError(null);
-      } else {
-        setError(failure);
+        return true;
       }
+      setError(failure);
     } catch {
       setError('Không thể kết nối tới extension.');
     }
+    return false;
   }, []);
 
   useEffect(() => {
@@ -31,9 +33,17 @@ export function useSavedWords() {
     ) => {
       if (area === 'local' && changes[VOCABULARY_KEY]) load();
     };
+    // A tab left open overnight has new words due the next day
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') load();
+    };
     load();
     chrome.storage.onChanged.addListener(onChanged);
-    return () => chrome.storage.onChanged.removeListener(onChanged);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      chrome.storage.onChanged.removeListener(onChanged);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [send]);
 
   const removeWord = useCallback(
@@ -41,5 +51,14 @@ export function useSavedWords() {
     [send],
   );
 
-  return { words, error, removeWord };
+  const reviewWord = useCallback(
+    (word: string, remembered: boolean) =>
+      send(
+        { type: 'REVIEW_WORD', word, remembered },
+        'Không lưu được kết quả ôn. Hãy thử lại.',
+      ),
+    [send],
+  );
+
+  return { words, error, removeWord, reviewWord };
 }

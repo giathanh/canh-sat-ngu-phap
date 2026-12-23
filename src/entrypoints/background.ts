@@ -23,6 +23,8 @@ import {
   type RuntimeMessage,
   type TranslateSentencesResponse,
 } from '../shared/types';
+import { recordReview } from '../shared/review';
+import { parseSourceSentence } from '../shared/source-sentence';
 import {
   addSavedWord,
   isWordSaved,
@@ -155,11 +157,11 @@ async function handleLookupWord(word: string): Promise<LookupWordResponse> {
   };
 }
 
-async function handleSaveWord(word: string): Promise<SavedWord[]> {
+async function handleSaveWord(word: string, source: unknown): Promise<SavedWord[]> {
   const result = await lookupWord(word, loadDictionaryShard);
   if (!result) throw new Error(`Unknown word: ${word}`);
   return mutateSavedWords((current) =>
-    addSavedWord(current, toSavedWord(result.entry, Date.now())),
+    addSavedWord(current, toSavedWord(result.entry, Date.now(), parseSourceSentence(source))),
   );
 }
 
@@ -447,14 +449,19 @@ export default defineBackground(() => {
       if (
         message.type === 'GET_SAVED_WORDS' ||
         message.type === 'SAVE_WORD' ||
+        message.type === 'REVIEW_WORD' ||
         message.type === 'REMOVE_SAVED_WORD'
       ) {
         const words =
           message.type === 'GET_SAVED_WORDS'
             ? getSavedWords()
             : message.type === 'SAVE_WORD'
-              ? handleSaveWord(message.word)
-              : mutateSavedWords((current) => removeSavedWord(current, message.word));
+              ? handleSaveWord(message.word, message.source)
+              : message.type === 'REVIEW_WORD'
+                ? mutateSavedWords((current) =>
+                    recordReview(current, message.word, message.remembered, Date.now()),
+                  )
+                : mutateSavedWords((current) => removeSavedWord(current, message.word));
         words
           .then((saved) => sendResponse({ ok: true, words: saved }))
           .catch(() => sendResponse({ ok: false }));

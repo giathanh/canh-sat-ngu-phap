@@ -229,6 +229,7 @@ export default defineContentScript({
       getLookupAnchor = selected.getAnchorRect;
       lookup = {
         word: selected.word,
+        source: selected.source,
         result: res.result ?? null,
         translation,
         canDownloadTranslator,
