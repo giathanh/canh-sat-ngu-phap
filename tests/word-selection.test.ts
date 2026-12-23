@@ -72,6 +72,27 @@ describe('findSelectedWord', () => {
     expect(result?.getAnchorRect()).toMatchObject({ x: 10, y: 20 });
   });
 
+  it('keeps the sentence of the page around the word, but not text being typed', () => {
+    document.body.innerHTML =
+      '<p>Hello there. We need\n  an <b>ambitious</b> plan. Bye.</p><textarea>an ambitious plan</textarea>';
+    const bold = document.querySelector('b')?.firstChild as Text;
+    expect(selectText(bold, 'ambitious')?.source).toEqual({
+      text: 'We need an ambitious plan.',
+      term: 'ambitious',
+    });
+
+    const editable = document.querySelector('p')!;
+    Object.defineProperty(document.querySelector('b'), 'isContentEditable', { value: true });
+    editable.contentEditable = 'true';
+    expect(selectText(bold, 'ambitious')).toMatchObject({ word: 'ambitious', source: undefined });
+
+    const textarea = document.querySelector('textarea')!;
+    textarea.focus();
+    textarea.setSelectionRange(3, 12);
+    expect(findSelectedWord(null)).toMatchObject({ word: 'ambitious' });
+    expect(findSelectedWord(null)?.source).toBeUndefined();
+  });
+
   it('ignores code blocks', () => {
     document.body.innerHTML = '<pre>const schedule = 1</pre><p>const schedule = 1</p>';
     const [code, text] = [...document.body.children].map((el) => el.firstChild as Text);

@@ -70,6 +70,17 @@ describe('vocabulary', () => {
     expect(parseSavedWords([null, 'x', { word: 'a' }, saved('ok')])).toEqual([saved('ok')]);
   });
 
+  it('keeps a word whose sentence or schedule is malformed', () => {
+    const broken = { ...saved('ok'), source: { text: 'no match', term: 'ok' }, review: { streak: -1 } };
+    expect(parseSavedWords([broken])).toEqual([saved('ok')]);
+    const full = {
+      ...saved('ok'),
+      source: { text: 'It is ok.', term: 'ok' },
+      review: { streak: 2, dueAt: 5 },
+    };
+    expect(parseSavedWords([full])).toEqual([full]);
+  });
+
   it('searches English and unaccented Vietnamese', () => {
     const words = [saved('deadline', 'Hạn cuối cùng'), saved('road', 'Đường')];
     expect(filterSavedWords(words, 'DEAD')).toEqual([words[0]]);

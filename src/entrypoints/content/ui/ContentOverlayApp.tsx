@@ -2,6 +2,7 @@ import React from 'react';
 import type { GrammarIssue, IssueSuggestion } from '../../../shared/types';
 import type { ChromeAiAvailability } from '../../../shared/chrome-ai';
 import type { DictionaryResult } from '../../../shared/dictionary';
+import type { SourceSentence } from '../../../shared/source-sentence';
 import type { RewriteSelection, RewriteTarget } from '../rewrite-target';
 import { RewriteCard } from './RewriteCard';
 import { StatusBadge } from './StatusBadge';
@@ -23,6 +24,7 @@ export interface OverlayState {
   /** Dictionary card; `result` is null when the word is not in the dictionary. */
   lookup: {
     word: string;
+    source?: SourceSentence;
     result: DictionaryResult | null;
     translation: string | null;
     canDownloadTranslator: boolean;
@@ -87,6 +89,7 @@ export const ContentOverlayApp: React.FC<ContentOverlayAppProps> = ({
         <WordCard
           key={state.lookup.word}
           word={state.lookup.word}
+          source={state.lookup.source}
           result={state.lookup.result}
           translation={state.lookup.translation}
           canDownloadTranslator={state.lookup.canDownloadTranslator}

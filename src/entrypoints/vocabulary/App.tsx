@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import pandaUrl from '../../assets/panda.webp';
-import { useDictionaryEntry } from '../../shared/ui/useDictionaryEntry';
+import { getDueWords } from '../../shared/review';
+import { SourceSentenceQuote } from '../../shared/ui/SourceSentenceQuote';
 import { useSavedWords } from '../../shared/ui/useSavedWords';
-import { WordDetails } from '../../shared/ui/WordDetails';
 import {
   filterSavedWords,
   groupSavedWords,
+  REVIEW_HASH,
   sortSavedWords,
   type SavedWordOrder,
 } from '../../shared/vocabulary';
 import { BambooForest } from './BambooForest';
 import { BambooIndex } from './BambooIndex';
+import { ReviewSession } from './ReviewSession';
+import { WordEntry } from './WordEntry';
 
 /** From this width the entry opens beside the list instead of under its word. */
 const WIDE_QUERY = '(min-width: 900px)';
@@ -28,14 +31,24 @@ function useIsWide(): boolean {
 
 const groupId = (label: string) => `group-${label}`;
 
-function WordEntry({ word, hideTitle }: { word: string; hideTitle?: boolean }) {
-  const { result, failed } = useDictionaryEntry(word);
-  if (failed) return <p className="text-sm text-rose-700">Không mở được từ này. Hãy thử lại.</p>;
-  return result && <WordDetails key={word} result={result} hideTitle={hideTitle} />;
+/** The address keeps the mode, so the popup can open a review directly. */
+function useReviewMode(): [boolean, (isReviewing: boolean) => void] {
+  const [isReviewing, setIsReviewing] = useState(() => location.hash === REVIEW_HASH);
+  useEffect(() => {
+    const onHashChange = () => setIsReviewing(location.hash === REVIEW_HASH);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+  const change = (next: boolean) => {
+    history.replaceState(null, '', next ? REVIEW_HASH : location.pathname);
+    setIsReviewing(next);
+  };
+  return [isReviewing, change];
 }
 
 export default function App() {
-  const { words, error, removeWord } = useSavedWords();
+  const { words, error, removeWord, reviewWord } = useSavedWords();
+  const [isReviewing, setIsReviewing] = useReviewMode();
   const isWide = useIsWide();
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<SavedWordOrder>('alphabetical');
@@ -53,6 +66,8 @@ export default function App() {
   // Beside the list there is always an entry to show; inline, only the one the user opened
   const isSelectedVisible = visible.some((item) => item.word === selected);
   const openWord = isSelectedVisible ? selected : isWide ? (visible[0]?.word ?? null) : null;
+  const openSource = words?.find((item) => item.word === openWord)?.source;
+  const dueCount = getDueWords(words ?? [], Date.now()).length;
   const showIndex = isWide && order === 'alphabetical' && visible.length > 0;
 
   useEffect(() => {
@@ -86,6 +101,32 @@ export default function App() {
         : query.trim()
           ? `${visible.length} trên ${words.length} từ khớp`
           : `${words.length} từ bạn đã lưu khi đọc`;
+
+  if (isReviewing && words && words.length > 0) {
+    return (
+      <>
+        <BambooForest />
+        <main className="page page-review">
+          <header className="page-header">
+            <h1>Ôn từ đã lưu</h1>
+            <button type="button" className="link" onClick={() => setIsReviewing(false)}>
+              ← Về danh sách
+            </button>
+          </header>
+          {error && (
+            <p className="page-error" role="alert">
+              {error}
+            </p>
+          )}
+          <ReviewSession
+            words={words}
+            onAnswer={reviewWord}
+            onExit={() => setIsReviewing(false)}
+          />
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
@@ -129,6 +170,15 @@ export default function App() {
                 <option value="alphabetical">A → Z</option>
                 <option value="newest">Mới lưu nhất</option>
               </select>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={dueCount === 0}
+                title={dueCount === 0 ? 'Hôm nay không còn từ nào đến hạn ôn' : undefined}
+                onClick={() => setIsReviewing(true)}
+              >
+                {dueCount === 0 ? 'Đã ôn hết' : `Ôn ${dueCount} từ`}
+              </button>
             </div>
 
             {visible.length === 0 ? (
@@ -189,6 +239,7 @@ export default function App() {
                               </div>
                               {!isWide && isOpen && (
                                 <div className="word-inline">
+                                  {item.source && <SourceSentenceQuote sentence={item.source} />}
                                   <WordEntry word={item.word} hideTitle />
                                 </div>
                               )}
@@ -203,7 +254,15 @@ export default function App() {
                 {isWide && (
                   <aside className="entry" aria-label="Nghĩa của từ đang chọn">
                     <img className="entry-panda" src={pandaUrl} alt="" width={168} height={169} />
-                    <div className="entry-card">{openWord && <WordEntry word={openWord} />}</div>
+                    <div className="entry-card">
+                      {openWord && <WordEntry word={openWord} />}
+                      {openSource && (
+                        <div className="entry-source">
+                          <p>Câu bạn đã gặp</p>
+                          <SourceSentenceQuote sentence={openSource} />
+                        </div>
+                      )}
+                    </div>
                   </aside>
                 )}
               </div>

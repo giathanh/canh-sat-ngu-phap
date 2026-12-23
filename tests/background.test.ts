@@ -188,6 +188,22 @@ describe('saved words', () => {
     expect(savedWords().map((w) => w.word).sort()).toEqual(['Monday', 'kick off', 'plan']);
   });
 
+  it('stores the source sentence and the review schedule, and keeps both on update', async () => {
+    const source = { text: 'See you on Mondays.', term: 'Mondays' };
+    await send({ type: 'SAVE_WORD', word: 'Mondays', source });
+    const res = await send<SavedWordsResponse>({
+      type: 'REVIEW_WORD',
+      word: 'Monday',
+      remembered: true,
+    });
+    expect(res.words).toMatchObject([{ word: 'Monday', source, review: { streak: 1 } }]);
+    const before = savedWords()[0]!;
+    savedWords()[0]!.meaning = 'Nghĩa cũ';
+    onInstalled();
+    await vi.waitFor(() => expect(savedWords()[0]?.meaning).toBe('Thứ hai'));
+    expect(savedWords()).toEqual([{ ...before, meaning: 'Thứ hai' }]);
+  });
+
   it('refuses unknown words', async () => {
     expect(await save('zzz')).toEqual({ ok: false });
     expect(savedWords()).toBeUndefined();

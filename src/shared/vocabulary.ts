@@ -1,7 +1,12 @@
 import type { DictionaryEntry } from './dictionary';
+import { parseReviewState, type ReviewState } from './review';
+import { parseSourceSentence, type SourceSentence } from './source-sentence';
 
 /** chrome.storage.local key of the saved word list. */
 export const VOCABULARY_KEY = 'gc_vocabulary';
+
+/** Opens the vocabulary page on its flashcards. */
+export const REVIEW_HASH = '#review';
 
 export type SavedWordOrder = 'newest' | 'alphabetical';
 
@@ -13,9 +18,17 @@ export interface SavedWord {
   /** First Vietnamese sense. */
   meaning: string;
   savedAt: number;
+  /** Where the user met the word; missing for words saved from a text field or by older versions. */
+  source?: SourceSentence;
+  /** Missing until the first flashcard review. */
+  review?: ReviewState;
 }
 
-export function toSavedWord(entry: DictionaryEntry, savedAt: number): SavedWord {
+export function toSavedWord(
+  entry: DictionaryEntry,
+  savedAt: number,
+  source?: SourceSentence,
+): SavedWord {
   const [first] = entry.meanings;
   return {
     word: entry.word,
@@ -23,19 +36,26 @@ export function toSavedWord(entry: DictionaryEntry, savedAt: number): SavedWord 
     pos: first?.pos ?? '',
     meaning: first?.senses[0] ?? '',
     savedAt,
+    ...(source && { source }),
   };
 }
 
 /** Reads the stored list, dropping anything that is not a saved word. */
 export function parseSavedWords(raw: unknown): SavedWord[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (item): item is SavedWord =>
-      typeof item?.word === 'string' &&
-      typeof item.pos === 'string' &&
-      typeof item.meaning === 'string' &&
-      typeof item.savedAt === 'number',
-  );
+  return raw
+    .filter(
+      (item): item is SavedWord =>
+        typeof item?.word === 'string' &&
+        typeof item.pos === 'string' &&
+        typeof item.meaning === 'string' &&
+        typeof item.savedAt === 'number',
+    )
+    .map(({ source: rawSource, review: rawReview, ...item }) => {
+      const source = parseSourceSentence(rawSource);
+      const review = parseReviewState(rawReview);
+      return { ...item, ...(source && { source }), ...(review && { review }) };
+    });
 }
 
 export function isWordSaved(words: SavedWord[], word: string): boolean {

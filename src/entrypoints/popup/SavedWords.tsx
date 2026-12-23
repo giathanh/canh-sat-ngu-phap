@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
+import { getDueWords } from '../../shared/review';
 import { useSavedWords } from '../../shared/ui/useSavedWords';
+import { REVIEW_HASH } from '../../shared/vocabulary';
 import { SavedWordItem } from './SavedWordItem';
 
 /** The popup is small, so it lists only the latest words; the full list has its own page. */
 const RECENT_COUNT = 5;
 
-async function openVocabularyPage() {
-  const url = chrome.runtime.getURL('/vocabulary.html');
-  const [existing] = await chrome.runtime.getContexts({
+async function openVocabularyPage(hash = '') {
+  const pageUrl = chrome.runtime.getURL('/vocabulary.html');
+  const url = pageUrl + hash;
+  const tabs = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.TAB],
-    documentUrls: [url],
   });
+  const existing = tabs.find((tab) => tab.documentUrl?.split('#')[0] === pageUrl);
   if (existing) {
-    await chrome.tabs.update(existing.tabId, { active: true });
+    const { url: currentUrl } = await chrome.tabs.get(existing.tabId);
+    // Setting the same address would reload the page and lose the search or the round
+    await chrome.tabs.update(existing.tabId, currentUrl === url ? { active: true } : { active: true, url });
     await chrome.windows.update(existing.windowId, { focused: true });
   } else {
     await chrome.tabs.create({ url });
@@ -25,6 +30,7 @@ export function SavedWords() {
   const [show, setShow] = useState(false);
   const [openWord, setOpenWord] = useState<string | null>(null);
   const count = words?.length ?? 0;
+  const dueCount = getDueWords(words ?? [], Date.now()).length;
 
   return (
     <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
@@ -63,6 +69,16 @@ export function SavedWords() {
             ))}
           </ul>
         </>
+      )}
+
+      {dueCount > 0 && (
+        <button
+          type="button"
+          onClick={() => void openVocabularyPage(REVIEW_HASH)}
+          className="w-full px-2.5 py-1.5 rounded-md text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+        >
+          Ôn {dueCount} từ bằng flashcard
+        </button>
       )}
 
       {count > 0 && (
