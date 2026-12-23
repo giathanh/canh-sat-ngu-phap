@@ -60,5 +60,14 @@ export function useSavedWords() {
     [send],
   );
 
-  return { words, error, removeWord, reviewWord };
+  const importWords = useCallback(
+    (imported: SavedWord[]) =>
+      send(
+        { type: 'IMPORT_SAVED_WORDS', words: imported },
+        'Không lưu được các từ trong file. Hãy thử lại.',
+      ),
+    [send],
+  );
+
+  return { words, error, removeWord, reviewWord, importWords };
 }

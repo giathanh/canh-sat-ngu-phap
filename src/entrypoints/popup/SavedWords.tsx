@@ -47,9 +47,18 @@ export function SavedWords() {
       {error && <p className="text-[11px] text-rose-600">{error}</p>}
 
       {show && words && count === 0 && (
-        <p className="text-[11px] text-slate-500">
-          Chưa có từ nào. Hãy bôi đen một từ tiếng Anh trên trang web, nhấn phím tắt tra từ rồi bấm “Lưu từ”.
-        </p>
+        <div className="space-y-1.5 text-[11px] text-slate-500">
+          <p>
+            Chưa có từ nào. Hãy bôi đen một từ tiếng Anh trên trang web, nhấn phím tắt tra từ rồi bấm “Lưu từ”.
+          </p>
+          <button
+            type="button"
+            onClick={() => void openVocabularyPage()}
+            className="font-medium text-emerald-700 hover:underline cursor-pointer"
+          >
+            Nhập từ file đã xuất
+          </button>
+        </div>
       )}
 
       {show && words && count > 0 && (

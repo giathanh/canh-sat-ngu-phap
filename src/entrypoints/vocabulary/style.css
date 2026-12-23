@@ -118,6 +118,26 @@ body {
   color: var(--ink-soft);
 }
 
+.backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.backup-error {
+  color: #a11d1d;
+}
+
+/* Keeps the text clear of the panda sitting on the search box */
+@media (max-width: 899px) {
+  .backup {
+    padding-right: 130px;
+  }
+}
+
 .page-error {
   margin-top: 16px;
   padding: 10px 14px;

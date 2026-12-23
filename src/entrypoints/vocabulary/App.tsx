@@ -10,6 +10,7 @@ import {
   sortSavedWords,
   type SavedWordOrder,
 } from '../../shared/vocabulary';
+import { BackupControls } from './BackupControls';
 import { BambooForest } from './BambooForest';
 import { BambooIndex } from './BambooIndex';
 import { ReviewSession } from './ReviewSession';
@@ -47,7 +48,7 @@ function useReviewMode(): [boolean, (isReviewing: boolean) => void] {
 }
 
 export default function App() {
-  const { words, error, removeWord, reviewWord } = useSavedWords();
+  const { words, error, removeWord, reviewWord, importWords } = useSavedWords();
   const [isReviewing, setIsReviewing] = useReviewMode();
   const isWide = useIsWide();
   const [query, setQuery] = useState('');
@@ -135,6 +136,7 @@ export default function App() {
         <header className="page-header">
           <h1>Từ vựng đã lưu</h1>
           <p role="status">{countText}</p>
+          {words && <BackupControls words={words} onImport={importWords} />}
         </header>
 
         {error && <p className="page-error">{error}</p>}
@@ -145,6 +147,7 @@ export default function App() {
             <div className="empty-card">
               <h2>Rừng trúc còn trống</h2>
               <p>Bôi đen một từ tiếng Anh trên trang web bất kỳ, nhấn phím tắt tra từ rồi bấm “Lưu từ”.</p>
+              <p>Đã từng xuất từ vựng ra file? Bấm “Nhập từ file” ở trên để lấy lại.</p>
             </div>
           </div>
         )}
