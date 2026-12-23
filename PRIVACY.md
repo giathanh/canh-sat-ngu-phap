@@ -18,7 +18,7 @@ _Last updated: 2026-12-23_
 - `storage`: Stores your extension settings, personal dictionary, saved words, and ignored lint hashes locally in `chrome.storage.local`.
 - `offscreen`: Runs the bundled `harper.js` WebAssembly grammar linter in an isolated offscreen document.
 - `activeTab`: Reads the hostname of the currently active tab when you open the extension popup so you can enable or disable checking for that site.
-- Host access (`<all_urls>`): Injects the content script so the extension can detect editable inputs (`input`, `textarea`, `contenteditable`), underline spelling/grammar issues, apply your chosen corrections, and show the meaning of a word you select, all locally.
+- Host access (`<all_urls>`): Injects the content script so the extension can detect editable inputs (`input`, `textarea`, `contenteditable`), including editors inside a frame of the page, underline spelling/grammar issues, apply your chosen corrections, and show the meaning of a word you select, all locally.
 
 ## Contact
 

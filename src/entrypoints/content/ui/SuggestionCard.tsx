@@ -70,7 +70,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
     computePosition(virtualEl, cardEl, {
       strategy: 'fixed',
       placement: 'bottom-start',
-      middleware: [offset(8), flip(), shift({ padding: 12 })],
+      middleware: [offset(8), flip(), shift({ padding: 12, crossAxis: true })],
     }).then(({ x, y }) => {
       setPos({ x, y });
     });

@@ -124,11 +124,13 @@
   pointer-events: auto;
   width: 320px;
   max-width: calc(100vw - 24px);
+  /* The frame of an editor can be shorter than the card */
+  max-height: calc(100vh - 24px);
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
-  overflow: hidden;
+  overflow: hidden auto;
   color: #0f172a;
 }
 

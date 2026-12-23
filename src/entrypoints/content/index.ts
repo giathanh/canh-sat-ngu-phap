@@ -15,6 +15,13 @@ import {
   type RuntimeMessage,
   type TranslateSentencesResponse,
 } from '../../shared/types';
+import {
+  getFocusedField,
+  getSiteHosts,
+  isChildFrame,
+  isFocusInsideFrame,
+  waitForFrameUse,
+} from './frame';
 import { HighlightRenderer } from './highlighter';
 import { applyIssueSuggestion } from './replacer';
 import {
@@ -37,10 +44,20 @@ function getIgnoreKey(issue: GrammarIssue): string {
 
 export default defineContentScript({
   matches: ['<all_urls>'],
+  // Editors such as TinyMCE and CKEditor 4 keep their text in an about:blank or srcdoc frame
+  allFrames: true,
+  matchOriginAsFallback: true,
   cssInjectionMode: 'ui',
   runAt: 'document_idle',
 
   async main(ctx) {
+    const isFrame = isChildFrame();
+    if (isFrame) {
+      await waitForFrameUse(ctx.signal);
+      if (ctx.isInvalid) return;
+    }
+
+    const siteHosts = getSiteHosts(window.location);
     const highlighter = new HighlightRenderer();
     let settings: ExtensionSettings = { ...DEFAULT_SETTINGS };
     let chromeAiStatus: ChromeAiAvailability = 'unavailable';
@@ -100,9 +117,7 @@ export default defineContentScript({
 
     const isEnabledForSite = (): boolean => {
       if (!settings.enabled) return false;
-      const host = window.location.hostname;
-      if (host && settings.disabledDomains.includes(host)) return false;
-      return true;
+      return !siteHosts.some((host) => settings.disabledDomains.includes(host));
     };
 
     const renderUi = () => {
@@ -429,7 +444,7 @@ export default defineContentScript({
         const res = (await chrome.runtime.sendMessage({
           type: 'CHECK_TEXT',
           text: currentText,
-          hostname: window.location.hostname,
+          hostname: siteHosts[0],
         } satisfies RuntimeMessage)) as CheckTextResponse | undefined;
 
         if (seq !== requestSeq || activeEl !== el) return;
@@ -558,7 +573,8 @@ export default defineContentScript({
     const ui = await createShadowRootUi(ctx, {
       name: UI_HOST_TAG,
       position: 'inline',
-      anchor: 'body',
+      // The body of an editor frame is the user's document, so nothing may be added to it
+      anchor: isFrame ? 'html' : 'body',
       onMount(container) {
         const wrapper = document.createElement('div');
         container.appendChild(wrapper);
@@ -601,10 +617,23 @@ export default defineContentScript({
         if (!settings.lookupOnSelect) closeLookup();
         if (activeEl) runLintCheck(activeEl, true);
       } else if (msg.type === 'LOOKUP_SELECTION') {
-        void openLookup();
+        // Every frame gets the shortcut, but only the one in use may answer
+        if (isFrame ? document.hasFocus() : !isFocusInsideFrame()) void openLookup();
       }
     };
     chrome.runtime.onMessage.addListener(onRuntimeMessage);
+
+    const activateField = (target: EditableElement) => {
+      if (activeEl !== target) {
+        resizeObserver?.disconnect();
+        activeEl = target;
+        resizeObserver?.observe(target);
+        currentIssues = [];
+        isSkipped = false;
+        closeCard();
+      }
+      runLintCheck(target, true);
+    };
 
     // Track focusin across all inputs/textareas/contenteditable (including open Shadow DOM)
     ctx.addEventListener(
@@ -625,15 +654,7 @@ export default defineContentScript({
           return;
         }
 
-        if (activeEl !== target) {
-          resizeObserver?.disconnect();
-          activeEl = target;
-          resizeObserver?.observe(target);
-          currentIssues = [];
-          isSkipped = false;
-          closeCard();
-        }
-        runLintCheck(target, true);
+        activateField(target);
       },
       { capture: true },
     );
@@ -680,6 +701,32 @@ export default defineContentScript({
     ctx.addEventListener(document, 'compositionend', handleFieldEdit, {
       capture: true,
     });
+
+    // Moving to another frame sends no focusin or click here
+    ctx.addEventListener(window, 'blur', () => {
+      if (isFrame) {
+        // Coming back focuses the field again. It could also be a switch to another tab, so a
+        // rewrite the user waited for stays.
+        if (!rewrite) clearActiveField();
+      } else if (isFocusInsideFrame()) {
+        clearActiveField();
+      }
+    });
+
+    // Leaving the frame sends no further mousemove, so a card opened by hovering would stay
+    ctx.addEventListener(
+      document,
+      'mouseout',
+      (e) => {
+        if (!(e instanceof MouseEvent) || e.relatedTarget !== null) return;
+        if (hoverOpenTimer !== null) {
+          window.clearTimeout(hoverOpenTimer);
+          hoverOpenTimer = null;
+        }
+        if (activeIssue && !isCardPinned) scheduleCloseCard();
+      },
+      { passive: true },
+    );
 
     // Hit-test hover over highlighted error ranges
     let lastMoveCheck = 0;
@@ -786,6 +833,10 @@ export default defineContentScript({
       passive: true,
     });
     ctx.addEventListener(window, 'resize', scheduleLayoutSync, { passive: true });
+
+    // The focus that started this frame came before the listeners above
+    const focusedField = isFrame ? getFocusedField() : null;
+    if (focusedField) activateField(focusedField);
 
     ctx.onInvalidated(() => {
       if (checkTimer !== null) window.clearTimeout(checkTimer);

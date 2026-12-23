@@ -46,7 +46,7 @@ export const RewriteCard: React.FC<RewriteCardProps> = ({
     computePosition({ getBoundingClientRect: () => anchorRect }, cardEl, {
       strategy: 'fixed',
       placement: 'bottom-end',
-      middleware: [offset(8), flip(), shift({ padding: 12 })],
+      middleware: [offset(8), flip(), shift({ padding: 12, crossAxis: true })],
     }).then(({ x, y }) => setPos({ x, y }));
   }, [anchorRect, result, error, loading]);
 
