@@ -145,6 +145,11 @@ export type RuntimeMessage =
       remembered: boolean;
     }
   | {
+      /** Words read from an exported file; only accepted from the extension's own pages. */
+      type: 'IMPORT_SAVED_WORDS';
+      words: SavedWord[];
+    }
+  | {
       type: 'REMOVE_SAVED_WORD';
       word: string;
     }

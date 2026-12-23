@@ -10,6 +10,7 @@ Chrome Extension kiểm tra chính tả & ngữ pháp tiếng Anh **100% offline
 - **Tự nhận diện tiếng Việt theo từng câu** (`src/shared/language.ts`, chạy offline): câu tiếng Việt được bỏ qua, chỉ câu tiếng Anh mới bị soi lỗi
 - **Tra từ bằng phím tắt**: bôi đen (hoặc nhấp đúp) một từ hoặc cụm từ tiếng Anh (*kick off*, *as soon as possible*) trên trang rồi nhấn **Alt+L** (**⌥L** trên Mac, đổi được tại `chrome://extensions/shortcuts`) để xem nghĩa tiếng Việt, loại từ, phiên âm, nghe phát âm giọng Mỹ hoặc giọng Anh và câu ví dụ. Bấm **Lưu từ** để xem lại trong popup hoặc trên trang **Từ vựng đã lưu** (tìm kiếm, sắp xếp), kèm câu gốc nơi gặp từ. Từ điển (~85.000 từ và ~8.500 cụm từ) đóng gói sẵn trong extension nên tra được khi không có mạng; cụm từ chưa có trong từ điển được Chrome dịch ngay trên máy nếu đã tải gói dịch Anh → Việt trong popup
 - **Ôn từ bằng flashcard**: từ đã lưu quay lại theo lịch lặp lại ngắt quãng (`src/shared/review.ts`): nhớ thì 1, 3, 7, 14, 30, 60 rồi 120 ngày sau mới gặp lại, quên thì gặp lại ngay trong lượt và bắt đầu lại từ 1 ngày. Mỗi lượt tối đa 20 từ; phím tắt **Space** xem nghĩa, **1** chưa nhớ, **2** đã nhớ
+- **Xuất và nhập từ đã lưu**: trang **Từ vựng đã lưu** xuất danh sách (kèm câu gốc và lịch ôn) ra file `.json` và nhập lại được sau khi cài lại hoặc trên máy khác (`src/shared/vocabulary-backup.ts`). Nhập file chỉ thêm từ, không xóa hay ghi đè từ đang có
 
 ## Cài đặt & Chạy phát triển
 

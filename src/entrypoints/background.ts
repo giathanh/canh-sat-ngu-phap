@@ -34,6 +34,7 @@ import {
   VOCABULARY_KEY,
   type SavedWord,
 } from '../shared/vocabulary';
+import { mergeSavedWords, sanitizeImportedWords } from '../shared/vocabulary-backup';
 
 const SETTINGS_KEY = 'gc_settings';
 const OFFSCREEN_PATH = '/offscreen.html';
@@ -464,6 +465,18 @@ export default defineBackground(() => {
                 : mutateSavedWords((current) => removeSavedWord(current, message.word));
         words
           .then((saved) => sendResponse({ ok: true, words: saved }))
+          .catch(() => sendResponse({ ok: false }));
+        return true;
+      }
+
+      if (message.type === 'IMPORT_SAVED_WORDS') {
+        if (!isExtensionPageSender(sender)) {
+          sendResponse({ ok: false });
+          return false;
+        }
+        const imported = sanitizeImportedWords(message.words);
+        mutateSavedWords((current) => mergeSavedWords(current, imported))
+          .then((words) => sendResponse({ ok: true, words }))
           .catch(() => sendResponse({ ok: false }));
         return true;
       }

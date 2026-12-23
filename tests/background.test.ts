@@ -225,4 +225,34 @@ describe('saved words', () => {
       { word: 'Monday', pos: 'Danh từ', meaning: 'Thứ hai', savedAt: 1 },
     ]);
   });
+
+  describe('import', () => {
+    const page = { url: 'chrome-extension://id/vocabulary.html' };
+    const word = (name: string, extra: Partial<SavedWord> = {}): SavedWord => ({
+      word: name,
+      pos: 'Danh từ',
+      meaning: 'nghĩa',
+      savedAt: 1,
+      ...extra,
+    });
+
+    it('adds the words of a file to the list', async () => {
+      await save('plan');
+      const words = [word('Monday'), word('plan', { meaning: 'từ file' })];
+      const res = await send<SavedWordsResponse>({ type: 'IMPORT_SAVED_WORDS', words }, page);
+      expect(res.words?.map((w) => [w.word, w.meaning])).toEqual([
+        ['plan', 'Kế hoạch'],
+        ['Monday', 'nghĩa'],
+      ]);
+      expect(savedWords()).toEqual(res.words);
+    });
+
+    it('refuses words sent from a web page', async () => {
+      const message = { type: 'IMPORT_SAVED_WORDS', words: [word('Monday')] } as const;
+      expect(await send(message as unknown as RuntimeMessage, { url: 'https://example.com/' })).toEqual({
+        ok: false,
+      });
+      expect(savedWords()).toBeUndefined();
+    });
+  });
 });
