@@ -63,12 +63,20 @@ export function resolveEditableTarget(node: EventTarget | null): EditableElement
     while (root.parentElement && root.parentElement.isContentEditable) {
       root = root.parentElement;
     }
-    if (root.getAttribute('spellcheck') === 'false') return null;
+    if (root.getAttribute('spellcheck') === 'false' && !isEditorFrameBody(root)) return null;
     if (root.closest(CODE_EDITOR_SELECTOR)) return null;
     return isVisibleEnough(root) ? root : null;
   }
 
   return null;
+}
+
+/**
+ * TinyMCE and CKEditor 4 set spellcheck="false" on the body of their frame by default, to turn off
+ * the browser's own checker. It does not mean that the text should not be checked.
+ */
+function isEditorFrameBody(el: HTMLElement): boolean {
+  return el === document.body && window.top !== window.self;
 }
 
 function isVisibleEnough(el: HTMLElement): boolean {

@@ -5,6 +5,7 @@ import {
   looksLikeVietnameseSyllable,
 } from '../../shared/language';
 import { getSourceSentence, type SourceSentence } from '../../shared/source-sentence';
+import { getFocusedElement } from './frame';
 import { CODE_EDITOR_SELECTOR, isTextInputElement, resolveEditableTarget } from './tracker';
 
 /** Where the mouse was released after selecting text. */
@@ -135,12 +136,6 @@ export function trackPointer(point: SelectionPoint): TrackedPointer {
   const { target } = point;
   const isField = target instanceof HTMLElement && isTextInputElement(target);
   return { target, getRect: isField ? trackPointInField(target, point) : () => null };
-}
-
-function getFocusedElement(): Element | null {
-  let focused = document.activeElement;
-  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-  return focused;
 }
 
 function getWordInField(
